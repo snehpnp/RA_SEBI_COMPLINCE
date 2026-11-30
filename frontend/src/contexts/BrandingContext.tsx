@@ -24,6 +24,10 @@ const BrandingContext = createContext<BrandingContextType>({
   refreshBranding: async () => {},
 });
 
+
+
+
+
 export const useBranding = () => useContext(BrandingContext);
 
 export const BrandingProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {

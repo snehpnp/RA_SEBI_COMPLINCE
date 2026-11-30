@@ -54,9 +54,7 @@ const getUploadRoot = () => {
         path_1.default.resolve(process.cwd(), '../uploads'),
         path_1.default.resolve(process.cwd(), 'uploads'),
         path_1.default.resolve(__dirname, '../../uploads'),
-        path_1.default.resolve(__dirname, '../../../uploads'),
-        'A:/RA_SEBI_COMPLINCE/uploads',
-        'A:/RA_SEBI_COMPLINCE/backend/uploads'
+        path_1.default.resolve(__dirname, '../../../uploads')
     ];
     for (const c of candidates) {
         if (fs_1.default.existsSync(c))
@@ -620,9 +618,7 @@ router.get('/download', async (req, res) => {
             path_1.default.resolve(process.cwd(), '../uploads'),
             path_1.default.resolve(process.cwd(), 'uploads'),
             path_1.default.resolve(__dirname, '../../uploads'),
-            path_1.default.resolve(__dirname, '../../../uploads'),
-            'A:/RA_SEBI_COMPLINCE/uploads',
-            'A:/RA_SEBI_COMPLINCE/backend/uploads'
+            path_1.default.resolve(__dirname, '../../../uploads')
         ];
         const subfolders = ['research', 'resources', 'policies', 'branding', 'agreements', 'payments', 'compliance', 'kyc', 'staff', 'tickets'];
         let foundPath = null;

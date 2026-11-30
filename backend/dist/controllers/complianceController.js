@@ -396,6 +396,8 @@ const checkComplianceForTenant = async (tenantId) => {
         for (const clientItem of clientsWithSubscriptions) {
             const client = clientItem;
             const clientId = client._id;
+            const activeSub = (client.subscriptions || []).find((s) => s.status === 'ACTIVE');
+            const clientSubDate = activeSub?.startDate ? new Date(activeSub.startDate) : (client.createdAt ? new Date(client.createdAt) : new Date());
             // 4a. KYC Check (considers KRA, Aadhaar/DigiLocker, masked Aadhaar data)
             const isKycComplete = (0, exports.isClientKycComplete)(client);
             const isKycPending = !isKycComplete;
@@ -413,9 +415,15 @@ const checkComplianceForTenant = async (tenantId) => {
                         alertType: 'KYC_MISSING',
                         severity: 'MEDIUM',
                         description: kycDescription,
-                        clientId
+                        clientId,
+                        createdAt: clientSubDate
                     });
                     alertsCreated.push(newAlert.toObject());
+                }
+                else if (existingKycAlert.createdAt && new Date(existingKycAlert.createdAt).getTime() > clientSubDate.getTime()) {
+                    await db_1.default.ComplianceAlert.findByIdAndUpdate(existingKycAlert._id, {
+                        $set: { createdAt: clientSubDate }
+                    });
                 }
             }
             else {
@@ -437,7 +445,7 @@ const checkComplianceForTenant = async (tenantId) => {
                     tenantId,
                     alertType: 'AGREEMENT_MISSING',
                     status: 'OPEN',
-                    description: aggDescription
+                    clientId
                 }).lean();
                 if (!existingAggAlert) {
                     const newAlert = await db_1.default.ComplianceAlert.create({
@@ -445,9 +453,15 @@ const checkComplianceForTenant = async (tenantId) => {
                         alertType: 'AGREEMENT_MISSING',
                         severity: 'HIGH',
                         description: aggDescription,
-                        clientId
+                        clientId,
+                        createdAt: clientSubDate
                     });
                     alertsCreated.push(newAlert.toObject());
+                }
+                else if (existingAggAlert.createdAt && new Date(existingAggAlert.createdAt).getTime() > clientSubDate.getTime()) {
+                    await db_1.default.ComplianceAlert.findByIdAndUpdate(existingAggAlert._id, {
+                        $set: { createdAt: clientSubDate }
+                    });
                 }
             }
         }
@@ -675,19 +689,28 @@ const checkComplianceForTenant = async (tenantId) => {
                         ? `PAN Collection Pending (SR.54): Client "${client.name}" has an active subscription, but PAN details are missing. Grace period active: ${daysRemaining} day(s) remaining to collect PAN before penalty applies.`
                         : `PAN Collection Violation (SR.54): Client "${client.name}" has an active subscription for ${ageInDays} days, and PAN details were not collected within the 15-day grace period. Mandatory under SEBI regulations.`;
                     const severity = isGracePeriodActive ? (ageInDays >= 10 ? 'HIGH' : 'MEDIUM') : 'HIGH';
+                    // Breach date: if within grace period, alert starts when sub started; if grace period expired, breach date is firstActiveDate + 15 days
+                    const breachDate = isGracePeriodActive
+                        ? firstActiveDate
+                        : new Date(firstActiveDate.getTime() + GRACE_PERIOD_DAYS * 24 * 60 * 60 * 1000);
                     if (!existingPanAlert) {
                         const newPanAlert = await db_1.default.ComplianceAlert.create({
                             tenantId,
                             alertType: 'PAN_MISSING',
                             severity,
                             description,
-                            clientId
+                            clientId,
+                            createdAt: breachDate
                         });
                         alertsCreated.push(newPanAlert.toObject());
                     }
                     else {
+                        const updates = { severity, description };
+                        if (existingPanAlert.createdAt && new Date(existingPanAlert.createdAt).getTime() > breachDate.getTime()) {
+                            updates.createdAt = breachDate;
+                        }
                         await db_1.default.ComplianceAlert.findByIdAndUpdate(existingPanAlert._id, {
-                            $set: { severity, description }
+                            $set: updates
                         });
                     }
                     // ONLY generate audit and penalty if grace period (15 days) has expired!

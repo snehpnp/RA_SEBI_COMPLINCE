@@ -3,6 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.runAutomatedComplianceSweep = void 0;
 require("dotenv/config");
 const jwtSecret_1 = require("./config/jwtSecret");
 // Synchronize global JWT and refresh secrets with secure machine-persistent secrets
@@ -19,6 +20,7 @@ const http_1 = __importDefault(require("http"));
 const cors_1 = __importDefault(require("cors"));
 const helmet_1 = __importDefault(require("helmet"));
 const path_1 = __importDefault(require("path"));
+const fs_1 = __importDefault(require("fs"));
 const node_cron_1 = __importDefault(require("node-cron"));
 const api_1 = __importDefault(require("./routes/api"));
 const db_1 = require("./config/db");
@@ -63,17 +65,27 @@ app.use((req, res, next) => {
     });
     next();
 });
-// Serve Uploads as Static Folder (multi-root)
-app.use('/uploads', express_1.default.static(path_1.default.join(__dirname, '../../uploads')));
-app.use('/uploads', express_1.default.static(path_1.default.resolve(process.cwd(), '../uploads')));
-app.use('/uploads', express_1.default.static(path_1.default.resolve(process.cwd(), 'uploads')));
-app.use('/uploads', express_1.default.static('A:/RA_SEBI_COMPLINCE/uploads'));
-app.use('/uploads', express_1.default.static('A:/RA_SEBI_COMPLINCE/backend/uploads'));
-// Fallback for /uploads that are missing statically: forward to the robust /api/v1/download handler
-app.use('/uploads', (req, res) => {
-    const targetPath = `/uploads${req.path}`;
-    res.redirect(`/api/v1/download?path=${encodeURIComponent(targetPath)}`);
+// Serve Uploads as Static Folder (multi-root & dual-path for live reverse proxies)
+const staticUploadCandidates = [
+    path_1.default.resolve(process.cwd(), '../uploads'),
+    path_1.default.resolve(process.cwd(), 'uploads'),
+    path_1.default.resolve(__dirname, '../../uploads'),
+    path_1.default.resolve(__dirname, '../../../uploads'),
+];
+staticUploadCandidates.forEach((dirPath) => {
+    if (fs_1.default.existsSync(dirPath)) {
+        app.use('/uploads', express_1.default.static(dirPath));
+        app.use('/backend/uploads', express_1.default.static(dirPath));
+    }
 });
+// Fallback for /uploads that are missing statically: forward to the robust /api/v1/download handler
+const uploadsFallbackHandler = (req, res) => {
+    const cleanPath = req.path.replace(/^\/backend/, '');
+    const targetPath = `/uploads${cleanPath}`;
+    res.redirect(`/api/v1/download?path=${encodeURIComponent(targetPath)}`);
+};
+app.use('/uploads', uploadsFallbackHandler);
+app.use('/backend/uploads', uploadsFallbackHandler);
 const tenantResolver_1 = __importDefault(require("./middlewares/tenantResolver"));
 // Mount Dynamic Tenant Resolver Middleware
 app.use(tenantResolver_1.default);
@@ -109,8 +121,8 @@ app.use((err, req, res, next) => {
     });
 });
 // Background Cron Jobs
-// Run daily automated compliance check at midnight (12:00 AM)
-node_cron_1.default.schedule('0 0 * * *', async () => {
+// Reusable Automated Compliance Sweep Engine
+const runAutomatedComplianceSweep = async () => {
     const timestamp = new Date().toLocaleTimeString();
     console.log(`\n⏳ [COMPLIANCE CRON - ${timestamp}] Running daily automated compliance sweep...`);
     try {
@@ -180,12 +192,18 @@ node_cron_1.default.schedule('0 0 * * *', async () => {
                 console.log(`🚨 [COMPLIANCE CRON] Generated ${autoAlerts.length} new compliance alert(s) for "${tenant.name || tenantIdStr}"`);
             }
         }
-        console.log(`✅ [COMPLIANCE CRON - ${timestamp}] 1-minute compliance sweep finished.\n`);
+        console.log(`✅ [COMPLIANCE CRON - ${timestamp}] Compliance sweep finished successfully.\n`);
     }
     catch (error) {
-        console.error('❌ [COMPLIANCE CRON] Error running automated daily compliance cron:', error?.message);
+        console.error('❌ [COMPLIANCE CRON] Error running automated compliance cron:', error?.message);
     }
-});
+};
+exports.runAutomatedComplianceSweep = runAutomatedComplianceSweep;
+// Schedule automated compliance checks:
+// 1. Midnight (12:00 AM)
+node_cron_1.default.schedule('0 0 * * *', exports.runAutomatedComplianceSweep);
+// 2. Every 30 minutes during daytime operations
+node_cron_1.default.schedule('*/30 * * * *', exports.runAutomatedComplianceSweep);
 // Initialize Video KYC WebSocket Signaling
 (0, videoKycSocket_1.initVideoKycSocket)(httpServer);
 // Start Server
@@ -195,4 +213,9 @@ httpServer.listen(PORT, '0.0.0.0', () => {
     (0, cronService_1.initCronJobs)(); // Initialize penalty engine
     (0, telegramPoller_1.initTelegramPoller)(); // Initialize Telegram auto-poller for 1-click client connects
     (0, dscBridgeService_1.initDscBridgeServer)(); // Automatically start Hardware DSC Bridge service on port 1620
+    // Auto-run compliance verification sweep on startup after initial boot (4s delay)
+    setTimeout(() => {
+        console.log('🚀 [STARTUP] Running automatic initial compliance verification sweep...');
+        (0, exports.runAutomatedComplianceSweep)().catch((err) => console.error('Startup compliance sweep error:', err?.message));
+    }, 4000);
 });
