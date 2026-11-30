@@ -1,10 +1,40 @@
 "use strict";
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.getTenantSyncConfig = exports.syncTenantDelete = exports.syncTenantStatus = exports.syncTenantUpdate = exports.bootstrapTenant = void 0;
-const db_1 = __importDefault(require("../config/db"));
+const db_1 = __importStar(require("../config/db"));
 const tenantProvisionService_1 = require("../services/tenantProvisionService");
 /**
  * Universal Endpoint on any deployed instance / client build to bootstrap its tenant database.
@@ -74,7 +104,7 @@ exports.bootstrapTenant = bootstrapTenant;
 const syncTenantUpdate = async (req, res) => {
     try {
         const apiKey = req.headers['x-tenant-api-key'] || req.body.apiKey;
-        const { tenant, adminUser, permissions, action, status } = req.body;
+        const { tenant, adminUser, permissions, platformPlans, tenantSubscriptions, platformInvoices, action, status } = req.body;
         // Check if tenant already exists in local DB
         let localTenant = await db_1.default.Tenant.findOne({}).lean();
         if (!localTenant && tenant) {
@@ -130,6 +160,33 @@ const syncTenantUpdate = async (req, res) => {
             for (const p of permissions) {
                 if (p.permissionKey) {
                     await db_1.default.AdminPermission.findOneAndUpdate({ tenantId: tenantIdStr, permissionKey: p.permissionKey }, { $set: { isEnabled: p.isEnabled !== false } }, { upsert: true });
+                }
+            }
+        }
+        // Sync SaaS PlatformPlans, TenantSubscriptions & PlatformInvoices into remote central DB
+        if (Array.isArray(platformPlans) && platformPlans.length > 0) {
+            for (const pp of platformPlans) {
+                if (pp?._id) {
+                    await db_1.centralModels.PlatformPlan.updateOne({ _id: pp._id }, { $set: pp }, { upsert: true });
+                }
+            }
+        }
+        if (Array.isArray(tenantSubscriptions) && tenantSubscriptions.length > 0) {
+            const hasActive = tenantSubscriptions.some((s) => s?.status === 'ACTIVE');
+            if (hasActive) {
+                const activeIds = tenantSubscriptions.filter((s) => s?.status === 'ACTIVE' && s?._id).map((s) => s._id);
+                await db_1.centralModels.TenantSubscription.updateMany({ _id: { $nin: activeIds }, status: 'ACTIVE' }, { $set: { status: 'EXPIRED' } });
+            }
+            for (const sub of tenantSubscriptions) {
+                if (sub?._id) {
+                    await db_1.centralModels.TenantSubscription.updateOne({ _id: sub._id }, { $set: sub }, { upsert: true });
+                }
+            }
+        }
+        if (Array.isArray(platformInvoices) && platformInvoices.length > 0) {
+            for (const inv of platformInvoices) {
+                if (inv?._id) {
+                    await db_1.centralModels.PlatformInvoice.updateOne({ _id: inv._id }, { $set: inv }, { upsert: true });
                 }
             }
         }

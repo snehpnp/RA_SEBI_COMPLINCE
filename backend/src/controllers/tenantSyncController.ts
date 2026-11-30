@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import dynamicDb from '../config/db';
+import dynamicDb, { centralModels } from '../config/db';
 import { provisionAllTenantCollections } from '../services/tenantProvisionService';
 import * as bcrypt from 'bcryptjs';
 
@@ -97,6 +97,9 @@ export const syncTenantUpdate = async (req: Request, res: Response) => {
       tenant,
       adminUser,
       permissions,
+      platformPlans,
+      tenantSubscriptions,
+      platformInvoices,
       action,
       status
     } = req.body;
@@ -166,6 +169,39 @@ export const syncTenantUpdate = async (req: Request, res: Response) => {
             { $set: { isEnabled: p.isEnabled !== false } },
             { upsert: true }
           );
+        }
+      }
+    }
+
+    // Sync SaaS PlatformPlans, TenantSubscriptions & PlatformInvoices into remote central DB
+    if (Array.isArray(platformPlans) && platformPlans.length > 0) {
+      for (const pp of platformPlans) {
+        if (pp?._id) {
+          await centralModels.PlatformPlan.updateOne({ _id: pp._id }, { $set: pp }, { upsert: true });
+        }
+      }
+    }
+
+    if (Array.isArray(tenantSubscriptions) && tenantSubscriptions.length > 0) {
+      const hasActive = tenantSubscriptions.some((s: any) => s?.status === 'ACTIVE');
+      if (hasActive) {
+        const activeIds = tenantSubscriptions.filter((s: any) => s?.status === 'ACTIVE' && s?._id).map((s: any) => s._id);
+        await centralModels.TenantSubscription.updateMany(
+          { _id: { $nin: activeIds }, status: 'ACTIVE' },
+          { $set: { status: 'EXPIRED' } }
+        );
+      }
+      for (const sub of tenantSubscriptions) {
+        if (sub?._id) {
+          await centralModels.TenantSubscription.updateOne({ _id: sub._id }, { $set: sub }, { upsert: true });
+        }
+      }
+    }
+
+    if (Array.isArray(platformInvoices) && platformInvoices.length > 0) {
+      for (const inv of platformInvoices) {
+        if (inv?._id) {
+          await centralModels.PlatformInvoice.updateOne({ _id: inv._id }, { $set: inv }, { upsert: true });
         }
       }
     }

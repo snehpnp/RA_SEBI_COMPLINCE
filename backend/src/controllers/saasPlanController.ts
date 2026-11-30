@@ -3,15 +3,67 @@ import axios from 'axios';
 import crypto from 'crypto';
 import { AuthenticatedRequest } from '../middlewares/auth';
 import {
-  PlatformPlan,
-  PlatformBillingConfig,
-  TenantSubscription,
-  PlatformInvoice,
-  AllCompany,
+  centralModels,
   dynamicDb
 } from '../config/db';
 import { sendEmail } from '../services/emailService';
 import { generatePlatformInvoicePdf } from '../services/invoiceGenerator';
+import tenantConnectionManager from '../services/tenantConnectionManager';
+import { syncTenantToRemote, syncAllTenantsToRemote } from '../services/tenantSyncDispatcher';
+
+async function syncSubscriptionToTenantDb(
+  company: any,
+  { plan, subscription, invoice }: { plan?: any; subscription?: any; invoice?: any }
+) {
+  try {
+    const targetId = company?.tenantId || company?._id || company?.id;
+    if (!targetId) return;
+    const conn = await tenantConnectionManager.getTenantConnection(targetId);
+    const tModels = conn?.models;
+    if (!tModels) return;
+
+    if (plan) {
+      const planObj = plan.toObject ? plan.toObject() : { ...plan };
+      await tModels.PlatformPlan.updateOne({ _id: planObj._id }, { $set: planObj }, { upsert: true });
+    }
+
+    if (subscription) {
+      const subObj = subscription.toObject ? subscription.toObject() : { ...subscription };
+      if (subObj.status === 'ACTIVE') {
+        const candidateIds = Array.from(
+          new Set([company?._id, company?.tenantId, subObj.tenantId].filter(Boolean))
+        );
+        await tModels.TenantSubscription.updateMany(
+          { tenantId: { $in: candidateIds }, _id: { $ne: subObj._id }, status: 'ACTIVE' },
+          { $set: { status: 'EXPIRED' } }
+        );
+      }
+      await tModels.TenantSubscription.updateOne({ _id: subObj._id }, { $set: subObj }, { upsert: true });
+    }
+
+    if (invoice) {
+      const invObj = invoice.toObject ? invoice.toObject() : { ...invoice };
+      await tModels.PlatformInvoice.updateOne({ _id: invObj._id }, { $set: invObj }, { upsert: true });
+    }
+  } catch (err: any) {
+    console.warn('[SaaS Sync to Tenant DB Warning]:', err?.message || err);
+  }
+}
+
+const centralProxy = <K extends keyof typeof centralModels>(name: K) =>
+  new Proxy(function () {} as any, {
+    get: (_t, prop) => {
+      const m: any = centralModels[name];
+      const v = m?.[prop];
+      return typeof v === 'function' ? v.bind(m) : v;
+    }
+  }) as (typeof centralModels)[K];
+
+const PlatformPlan = centralProxy('PlatformPlan');
+const PlatformBillingConfig = centralProxy('PlatformBillingConfig');
+const TenantSubscription = centralProxy('TenantSubscription');
+const PlatformInvoice = centralProxy('PlatformInvoice');
+const AllCompany = centralProxy('AllCompany');
 
 /**
  * 1. GET ALL PLATFORM PLANS
@@ -70,6 +122,7 @@ export const createPlatformPlan = async (req: AuthenticatedRequest, res: Respons
       isActive: true
     });
 
+    syncAllTenantsToRemote({ reason: 'SAAS_PLAN_CATALOG_UPDATE' }).catch(() => {});
     return res.status(201).json({ success: true, message: 'Platform plan created successfully.', data: plan });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });
@@ -88,6 +141,7 @@ export const updatePlatformPlan = async (req: AuthenticatedRequest, res: Respons
     const plan = await PlatformPlan.findByIdAndUpdate(id, { $set: updateData }, { new: true });
     if (!plan) return res.status(404).json({ success: false, message: 'Platform plan not found.' });
 
+    syncAllTenantsToRemote({ reason: 'SAAS_PLAN_CATALOG_UPDATE' }).catch(() => {});
     return res.status(200).json({ success: true, message: 'Platform plan updated successfully.', data: plan });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });
@@ -105,6 +159,7 @@ export const togglePlatformPlanStatus = async (req: AuthenticatedRequest, res: R
 
     plan.isActive = !plan.isActive;
     await plan.save();
+    syncAllTenantsToRemote({ reason: 'SAAS_PLAN_CATALOG_UPDATE' }).catch(() => {});
 
     return res.status(200).json({
       success: true,
@@ -388,6 +443,12 @@ export const assignPlatformPlanToCompany = async (req: AuthenticatedRequest, res
         );
       }
     }
+
+    // Sync assigned plan, subscription & invoice into the company's own tenant DB & remote domain API
+    await syncSubscriptionToTenantDb(company, { plan, subscription, invoice });
+    syncTenantToRemote(String(company._id), { reason: 'SAAS_PLAN_ASSIGN' }).catch((err: any) =>
+      console.warn('[Remote SaaS Plan Sync Warning]:', err?.message || err)
+    );
 
     return res.status(200).json({
       success: true,
@@ -689,6 +750,15 @@ export const approveOfflineSubscription = async (req: AuthenticatedRequest, res:
     }
 
     await subscription.save();
+    const approvedInvoice = subscription.invoiceId ? await PlatformInvoice.findById(subscription.invoiceId).lean() : null;
+    await syncSubscriptionToTenantDb(company, {
+      plan: subscription.planId,
+      subscription,
+      invoice: approvedInvoice
+    });
+    syncTenantToRemote(String(company._id), { reason: 'SAAS_PLAN_APPROVE' }).catch((err: any) =>
+      console.warn('[Remote SaaS Plan Approve Sync Warning]:', err?.message || err)
+    );
     return res.status(200).json({ success: true, message: 'Subscription successfully approved and activated!' });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });

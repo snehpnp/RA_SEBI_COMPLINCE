@@ -58,7 +58,6 @@ const razorpay_1 = __importDefault(require("razorpay"));
 const crypto_1 = __importDefault(require("crypto"));
 const axios_1 = __importDefault(require("axios"));
 const telegramService_1 = require("../services/telegramService");
-const TenantSubscription_1 = __importDefault(require("../models/TenantSubscription"));
 const registerClient = async (req, res) => {
     const { tenantId: passedTenantId, name, email, mobile, password, pan, aadhaar, category, occupation, addressLine1, city, state, zipCode, createdById } = req.body;
     const authHeader = req.headers.authorization;
@@ -96,11 +95,22 @@ const registerClient = async (req, res) => {
         }
         // --- ENFORCE PLATFORM SAAS ACTIVE CLIENT CAPACITY LIMIT ---
         try {
-            const activeTenantSub = await TenantSubscription_1.default.findOne({
-                $or: [
-                    { tenantId },
-                    { tenantId: (tenant._id || tenant.id) }
-                ],
+            const candidateTenantIds = [tenantId, tenant._id || tenant.id].filter(Boolean);
+            const allCompOr = candidateTenantIds.flatMap((id) => [
+                { _id: id },
+                { tenantId: String(id) }
+            ]);
+            if (tenant.domainUrl)
+                allCompOr.push({ domainUrl: tenant.domainUrl });
+            if (tenant.companyName)
+                allCompOr.push({ companyName: tenant.companyName });
+            const matchedComp = await db_1.centralModels.AllCompany.findOne({ $or: allCompOr }).select('_id tenantId').lean();
+            if (matchedComp?._id)
+                candidateTenantIds.push(matchedComp._id);
+            if (matchedComp?.tenantId)
+                candidateTenantIds.push(matchedComp.tenantId);
+            const activeTenantSub = await db_1.centralModels.TenantSubscription.findOne({
+                tenantId: { $in: candidateTenantIds },
                 status: 'ACTIVE'
             }).sort({ createdAt: -1 }).lean();
             if (activeTenantSub && activeTenantSub.maxActiveClients > 0) {

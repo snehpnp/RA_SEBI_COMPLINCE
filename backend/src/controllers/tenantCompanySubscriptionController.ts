@@ -1,7 +1,6 @@
 import { Response } from 'express';
 import { AuthenticatedRequest } from '../middlewares/auth';
-import { TenantSubscription, PlatformPlan, PlatformInvoice, AllCompany, Tenant, dynamicDb } from '../config/db';
-import { centralModels } from '../services/tenantConnectionManager';
+import { Tenant, dynamicDb, centralModels } from '../config/db';
 
 /**
  * Get the current company's active SaaS Subscription, Plan details, Active Client Quota usage, and Invoices
@@ -15,33 +14,55 @@ export const getMyCompanySubscription = async (req: AuthenticatedRequest, res: R
 
     let company: any = null;
     try {
-      company = await AllCompany.findById(tenantId).lean() || await centralModels.AllCompany.findById(tenantId).lean();
+      company = await centralModels.AllCompany.findOne({ $or: [{ _id: tenantId }, { tenantId }] }).lean();
     } catch {}
 
-    if (!company) {
-      try {
-        company = await dynamicDb.Tenant.findById(tenantId).lean() || await Tenant.findById(tenantId).lean();
-      } catch {}
+    let tenantDoc: any = null;
+    try {
+      tenantDoc = (await dynamicDb.Tenant.findById(tenantId).lean()) || (await dynamicDb.Tenant.findOne().lean()) || (await Tenant.findById(tenantId).lean());
+    } catch {}
+
+    if (!company && tenantDoc) {
+      const orClauses: any[] = [];
+      if (tenantDoc._id) orClauses.push({ tenantId: String(tenantDoc._id) }, { _id: tenantDoc._id });
+      if (tenantDoc.domainUrl) orClauses.push({ domainUrl: tenantDoc.domainUrl });
+      if (tenantDoc.email) orClauses.push({ email: tenantDoc.email });
+      if (tenantDoc.companyName) orClauses.push({ companyName: tenantDoc.companyName });
+      if (orClauses.length > 0) {
+        try {
+          company = await centralModels.AllCompany.findOne({ $or: orClauses }).lean();
+        } catch {}
+      }
     }
 
     if (!company) {
-      try {
-        company = await dynamicDb.Tenant.findOne().lean() || await AllCompany.findOne().lean();
-      } catch {}
+      company = tenantDoc;
     }
 
+    const candidateIds = Array.from(
+      new Set(
+        [company?._id, company?.tenantId, tenantDoc?._id, tenantId]
+          .filter(Boolean)
+          .map((id) => String(id))
+      )
+    );
     const companyId = company?._id || tenantId;
 
     // 1. Find active or latest TenantSubscription
     let activeSub: any = null;
     try {
-      activeSub = await TenantSubscription.findOne({
-        $or: [{ tenantId: companyId }, { tenantId }]
-      })
-        .populate('planId')
-        .populate('invoiceId')
-        .sort({ createdAt: -1 })
-        .lean();
+      const subQuery = { tenantId: { $in: candidateIds } };
+      activeSub =
+        (await centralModels.TenantSubscription.findOne({ ...subQuery, status: 'ACTIVE' })
+          .populate('planId')
+          .populate('invoiceId')
+          .sort({ createdAt: -1 })
+          .lean()) ||
+        (await centralModels.TenantSubscription.findOne(subQuery)
+          .populate('planId')
+          .populate('invoiceId')
+          .sort({ createdAt: -1 })
+          .lean());
     } catch {}
 
     // 2. Count Active Advisory Clients (Option A: Client status ACTIVE and has active advisory subscription)
@@ -63,14 +84,14 @@ export const getMyCompanySubscription = async (req: AuthenticatedRequest, res: R
     // 4. Fetch all available platform plans for upgrade preview
     let availablePlans: any[] = [];
     try {
-      availablePlans = await PlatformPlan.find({ isActive: true }).sort({ price: 1 }).lean();
+      availablePlans = await centralModels.PlatformPlan.find({ isActive: true }).sort({ price: 1 }).lean();
     } catch {}
 
     // 5. Fetch past invoices for this tenant
     let invoices: any[] = [];
     try {
-      invoices = await PlatformInvoice.find({
-        $or: [{ tenantId: companyId }, { tenantId }]
+      invoices = await centralModels.PlatformInvoice.find({
+        tenantId: { $in: candidateIds }
       }).sort({ createdAt: -1 }).lean();
     } catch {}
 

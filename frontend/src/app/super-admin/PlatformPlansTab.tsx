@@ -1172,7 +1172,11 @@ export const PlatformPlansTab: React.FC<Props> = ({ companies }) => {
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-white/5">
                     {unifiedSubscriptions.map((s: any) => {
-                      const comp = s.companyId;
+                      const comp = s.companyId || {
+                        companyName: s.companyName,
+                        email: s.companyEmail,
+                        state: s.companyState
+                      };
                       const inv = s.invoiceId;
                       const isPendingApproval = s.status === 'PENDING_APPROVAL';
 

@@ -87,7 +87,7 @@ export async function syncTenantToRemote(
     tenant.tenantApiKey = apiKey;
   }
 
-  const [adminUser, adminPermissions, emailTemplates, customPages, plans, planCategories, complianceRequirements, complianceAudits, systemSettings, rawResources] = await Promise.all([
+  const [adminUser, adminPermissions, emailTemplates, customPages, plans, planCategories, complianceRequirements, complianceAudits, systemSettings, rawResources, platformPlans, tenantSubscriptions, platformInvoices] = await Promise.all([
     centralModels.User.findOne({
       $or: [
         { tenantId },
@@ -103,7 +103,10 @@ export async function syncTenantToRemote(
     centralModels.ComplianceRequirement.find({}).sort({ serialNo: 1 }).lean().catch(() => []),
     centralModels.ComplianceAudit.find({ $or: [{ tenantId }, { tenantId: tenant._id }] }).lean().catch(() => []),
     centralModels.SystemSetting.find({}).lean().catch(() => []),
-    centralModels.Resource.find({}).lean().catch(() => [])
+    centralModels.Resource.find({}).lean().catch(() => []),
+    centralModels.PlatformPlan.find({}).lean().catch(() => []),
+    centralModels.TenantSubscription.find({ $or: [{ tenantId }, { tenantId: tenant._id }] }).lean().catch(() => []),
+    centralModels.PlatformInvoice.find({ $or: [{ tenantId }, { tenantId: tenant._id }] }).lean().catch(() => [])
   ]);
 
   const effectiveStatus = tenant.status === 'SUSPENDED'
@@ -184,6 +187,9 @@ export async function syncTenantToRemote(
     complianceAudits,
     systemSettings,
     resources,
+    platformPlans: platformPlans || [],
+    tenantSubscriptions: tenantSubscriptions || [],
+    platformInvoices: platformInvoices || [],
     syncedAt: new Date().toISOString()
   };
 

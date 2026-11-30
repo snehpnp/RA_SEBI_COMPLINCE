@@ -21,7 +21,6 @@ import Razorpay from 'razorpay';
 import crypto from 'crypto';
 import axios from 'axios';
 import { sendTelegramMessage } from '../services/telegramService';
-import TenantSubscription from '../models/TenantSubscription';
 
 export const registerClient = async (req: Request, res: Response) => {
   const {
@@ -82,11 +81,19 @@ export const registerClient = async (req: Request, res: Response) => {
 
     // --- ENFORCE PLATFORM SAAS ACTIVE CLIENT CAPACITY LIMIT ---
     try {
-      const activeTenantSub: any = await TenantSubscription.findOne({
-        $or: [
-          { tenantId },
-          { tenantId: (tenant._id || tenant.id) }
-        ],
+      const candidateTenantIds: any[] = [tenantId, tenant._id || tenant.id].filter(Boolean);
+      const allCompOr: any[] = candidateTenantIds.flatMap((id) => [
+        { _id: id },
+        { tenantId: String(id) }
+      ]);
+      if (tenant.domainUrl) allCompOr.push({ domainUrl: tenant.domainUrl });
+      if (tenant.companyName) allCompOr.push({ companyName: tenant.companyName });
+      const matchedComp: any = await centralModels.AllCompany.findOne({ $or: allCompOr }).select('_id tenantId').lean();
+      if (matchedComp?._id) candidateTenantIds.push(matchedComp._id);
+      if (matchedComp?.tenantId) candidateTenantIds.push(matchedComp.tenantId);
+
+      const activeTenantSub: any = await centralModels.TenantSubscription.findOne({
+        tenantId: { $in: candidateTenantIds },
         status: 'ACTIVE'
       }).sort({ createdAt: -1 }).lean();
 

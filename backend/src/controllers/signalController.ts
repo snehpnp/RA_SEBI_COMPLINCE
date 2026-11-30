@@ -69,11 +69,11 @@ export const createSignal = async (req: Request, res: Response) => {
         if (found) {
           resolvedStockId = found._id;
         } else {
-          const newStock = await dynamicDb.Stock.create({
+          const newStock: any = await dynamicDb.Stock.create({
             symbol: (stockId as string).toUpperCase(),
             name: (stockId as string).toUpperCase(),
             exchange: 'NSE'
-          });
+          } as any);
           resolvedStockId = newStock._id;
         }
       }
@@ -164,7 +164,7 @@ export const createSignal = async (req: Request, res: Response) => {
         }
       }
 
-      const newSignal = await dynamicDb.Signal.create({
+      const newSignal: any = await dynamicDb.Signal.create({
         tenantId,
         segment,
         categoryId: catId,
@@ -188,7 +188,7 @@ export const createSignal = async (req: Request, res: Response) => {
         status: 'OPEN',
         source,
         isQuickTrade
-      });
+      } as any);
 
       createdSignals.push({
         ...newSignal.toObject(),

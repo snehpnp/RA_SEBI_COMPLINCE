@@ -80,7 +80,7 @@ async function syncTenantToRemote(tenantId, options) {
         await tenantConnectionManager_1.centralModels.Tenant.findByIdAndUpdate(tenant._id || tenant.id, { tenantApiKey: apiKey }).catch(() => { });
         tenant.tenantApiKey = apiKey;
     }
-    const [adminUser, adminPermissions, emailTemplates, customPages, plans, planCategories, complianceRequirements, complianceAudits, systemSettings, rawResources] = await Promise.all([
+    const [adminUser, adminPermissions, emailTemplates, customPages, plans, planCategories, complianceRequirements, complianceAudits, systemSettings, rawResources, platformPlans, tenantSubscriptions, platformInvoices] = await Promise.all([
         tenantConnectionManager_1.centralModels.User.findOne({
             $or: [
                 { tenantId },
@@ -96,7 +96,10 @@ async function syncTenantToRemote(tenantId, options) {
         tenantConnectionManager_1.centralModels.ComplianceRequirement.find({}).sort({ serialNo: 1 }).lean().catch(() => []),
         tenantConnectionManager_1.centralModels.ComplianceAudit.find({ $or: [{ tenantId }, { tenantId: tenant._id }] }).lean().catch(() => []),
         tenantConnectionManager_1.centralModels.SystemSetting.find({}).lean().catch(() => []),
-        tenantConnectionManager_1.centralModels.Resource.find({}).lean().catch(() => [])
+        tenantConnectionManager_1.centralModels.Resource.find({}).lean().catch(() => []),
+        tenantConnectionManager_1.centralModels.PlatformPlan.find({}).lean().catch(() => []),
+        tenantConnectionManager_1.centralModels.TenantSubscription.find({ $or: [{ tenantId }, { tenantId: tenant._id }] }).lean().catch(() => []),
+        tenantConnectionManager_1.centralModels.PlatformInvoice.find({ $or: [{ tenantId }, { tenantId: tenant._id }] }).lean().catch(() => [])
     ]);
     const effectiveStatus = tenant.status === 'SUSPENDED'
         ? 'SUSPENDED'
@@ -171,6 +174,9 @@ async function syncTenantToRemote(tenantId, options) {
         complianceAudits,
         systemSettings,
         resources,
+        platformPlans: platformPlans || [],
+        tenantSubscriptions: tenantSubscriptions || [],
+        platformInvoices: platformInvoices || [],
         syncedAt: new Date().toISOString()
     };
     const targetDomainRaw = (options?.targetUrl || tenant.domainUrl || tenant.website || '').trim();
