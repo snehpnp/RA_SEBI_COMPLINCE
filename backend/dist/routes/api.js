@@ -451,6 +451,11 @@ router.get('/payment/gateway-status', auth_1.authenticateJWT, clientController_1
 router.post('/payment/razorpay/initiate', auth_1.authenticateJWT, (0, auth_1.requireRoles)(['CLIENT']), clientController_1.initiateRazorpayPayment);
 router.post('/payment/razorpay/verify', auth_1.authenticateJWT, (0, auth_1.requireRoles)(['CLIENT']), clientController_1.verifyRazorpayPayment);
 // ----------------------------------------------------
+// CASHFREE REAL PAYMENT INTEGRATION
+// ----------------------------------------------------
+router.post('/payment/cashfree/initiate', auth_1.authenticateJWT, (0, auth_1.requireRoles)(['CLIENT']), clientController_1.initiateCashfreePayment);
+router.post('/payment/cashfree/verify', auth_1.authenticateJWT, (0, auth_1.requireRoles)(['CLIENT']), clientController_1.verifyCashfreePayment);
+// ----------------------------------------------------
 // CCAVENUE REAL PAYMENT INTEGRATION
 // ----------------------------------------------------
 router.post('/payment/ccavenue/initiate', auth_1.authenticateJWT, (0, auth_1.requireRoles)(['CLIENT']), clientController_1.initiateCCAvenuePayment);
