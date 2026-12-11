@@ -107,5 +107,6 @@ export const PlatformPlan = createDynamicModelProxy('PlatformPlan');
 export const PlatformBillingConfig = createDynamicModelProxy('PlatformBillingConfig');
 export const TenantSubscription = createDynamicModelProxy('TenantSubscription');
 export const PlatformInvoice = createDynamicModelProxy('PlatformInvoice');
+export const PlatformPlanRequest = createDynamicModelProxy('PlatformPlanRequest');
 
 export default dynamicDb;

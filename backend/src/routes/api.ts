@@ -26,7 +26,11 @@ import {
   initiateTenantPlatformGatewayOrder,
   verifyTenantPlatformGatewayPayment,
   submitTenantPlatformOfflinePayment,
-  uploadPlatformQrCode
+  uploadPlatformQrCode,
+  submitTenantPlanUpgradeRequest,
+  getSuperAdminPlanRequests,
+  approvePlanUpgradeRequest,
+  rejectPlanUpgradeRequest
 } from '../controllers/saasPlanController';
 import { getMyCompanySubscription } from '../controllers/tenantCompanySubscriptionController';
 
@@ -52,7 +56,7 @@ import { getActivePages, getPageBySlug, getAdminPages, savePage, deletePage, get
 import { getSuperAdminProfile, updateSuperAdminProfile, getAdminProfile, updateAdminProfile, getStaffProfile, updateStaffProfile } from '../controllers/profileController';
 import { getGlobalBranding, updateGlobalBranding, testSmtpConnection } from '../controllers/systemSettingController';
 import { getTenantPermissions, updateTenantPermissions } from '../controllers/permissionController';
-import { bootstrapTenant, syncTenantUpdate, syncTenantStatus, syncTenantDelete, getTenantSyncConfig } from '../controllers/tenantSyncController';
+import { bootstrapTenant, syncTenantUpdate, syncTenantStatus, syncTenantDelete, getTenantSyncConfig, receivePlanRequestFromTenant } from '../controllers/tenantSyncController';
 import { generateAgreementPdf } from '../services/pdfService';
 import { generateInvoicePdf } from '../services/invoiceGenerator';
 import {
@@ -368,6 +372,7 @@ router.post(
 router.post('/sync/bootstrap', bootstrapTenant);
 router.post('/sync/tenant', bootstrapTenant);
 router.post('/sync/update', syncTenantUpdate);
+router.post('/sync/plan-request', receivePlanRequestFromTenant);
 router.post('/sync/status', syncTenantStatus);
 router.post('/sync/delete', syncTenantDelete);
 router.get('/sync/config', getTenantSyncConfig);
@@ -458,6 +463,9 @@ router.get('/super-admin/invoices/:invoiceId/download', authenticateJWT, require
 router.post('/super-admin/billing-config/test-gateway', authenticateJWT, requireRoles(['SUPER_ADMIN']), testPlatformGateway);
 router.get('/super-admin/unified-subscriptions', authenticateJWT, requireRoles(['SUPER_ADMIN']), getUnifiedPlatformSubscriptions);
 router.patch('/super-admin/subscriptions/:subscriptionId/approve', authenticateJWT, requireRoles(['SUPER_ADMIN']), approveOfflineSubscription);
+router.get('/super-admin/plan-requests', authenticateJWT, requireRoles(['SUPER_ADMIN']), getSuperAdminPlanRequests);
+router.patch('/super-admin/plan-requests/:requestId/approve', authenticateJWT, requireRoles(['SUPER_ADMIN']), approvePlanUpgradeRequest);
+router.patch('/super-admin/plan-requests/:requestId/reject', authenticateJWT, requireRoles(['SUPER_ADMIN']), rejectPlanUpgradeRequest);
 
 router.put(
   '/super-admin/compliance-rules/:id',
@@ -552,6 +560,7 @@ router.get('/admin/exports/research-reports', authenticateJWT, requireAnyPermiss
 
 // --- TENANT ADMIN COMPANY SUBSCRIPTION & UPGRADE ROUTE ---
 router.get('/admin/my-company-subscription', authenticateJWT, requireRoles(['ADMIN']), getMyCompanySubscription);
+router.post('/admin/request-plan-upgrade', authenticateJWT, requireRoles(['ADMIN']), submitTenantPlanUpgradeRequest);
 router.get('/admin/platform-invoices/:invoiceId/download', authenticateJWT, requireRoles(['ADMIN']), downloadPlatformInvoice);
 router.get('/tenant-subscription/payment-options', authenticateJWT, requireRoles(['ADMIN']), getPlatformPaymentOptions);
 router.post('/tenant-subscription/gateway/order', authenticateJWT, requireRoles(['ADMIN']), initiateTenantPlatformGatewayOrder);

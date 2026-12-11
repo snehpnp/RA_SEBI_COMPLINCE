@@ -95,6 +95,17 @@ export const getMyCompanySubscription = async (req: AuthenticatedRequest, res: R
       }).sort({ createdAt: -1 }).lean();
     } catch {}
 
+    // 6. Fetch plan upgrade requests for this tenant
+    let planRequests: any[] = [];
+    try {
+      planRequests = await centralModels.PlatformPlanRequest.find({
+        $or: [
+          { tenantId: { $in: candidateIds } },
+          ...(company?.email ? [{ companyEmail: company.email }] : [])
+        ]
+      }).sort({ createdAt: -1 }).limit(20).lean();
+    } catch {}
+
     return res.status(200).json({
       success: true,
       data: {
@@ -110,7 +121,8 @@ export const getMyCompanySubscription = async (req: AuthenticatedRequest, res: R
         activeClientsCount,
         maxActiveClients: activeSub?.maxActiveClients ?? null,
         availablePlans,
-        invoices
+        invoices,
+        planRequests
       }
     });
   } catch (error: any) {

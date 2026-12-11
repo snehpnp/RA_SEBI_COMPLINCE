@@ -368,6 +368,31 @@ class ApiClient {
     });
   }
 
+  async submitTenantPlanUpgradeRequest(payload: { planId: string; remarks?: string }) {
+    return this.request('/admin/request-plan-upgrade', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+  }
+
+  async getSuperAdminPlanRequests(status?: string) {
+    const q = status && status !== 'ALL' ? `?status=${encodeURIComponent(status)}` : '';
+    return this.request(`/super-admin/plan-requests${q}`);
+  }
+
+  async approvePlanUpgradeRequest(requestId: string) {
+    return this.request(`/super-admin/plan-requests/${requestId}/approve`, {
+      method: 'PATCH'
+    });
+  }
+
+  async rejectPlanUpgradeRequest(requestId: string, rejectionReason?: string) {
+    return this.request(`/super-admin/plan-requests/${requestId}/reject`, {
+      method: 'PATCH',
+      body: JSON.stringify({ rejectionReason })
+    });
+  }
+
   async getPlatformPaymentOptions() {
     return this.request('/tenant-subscription/payment-options');
   }

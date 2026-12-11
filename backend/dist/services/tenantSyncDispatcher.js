@@ -80,7 +80,7 @@ async function syncTenantToRemote(tenantId, options) {
         await tenantConnectionManager_1.centralModels.Tenant.findByIdAndUpdate(tenant._id || tenant.id, { tenantApiKey: apiKey }).catch(() => { });
         tenant.tenantApiKey = apiKey;
     }
-    const [adminUser, adminPermissions, emailTemplates, customPages, plans, planCategories, complianceRequirements, complianceAudits, systemSettings, rawResources, platformPlans, tenantSubscriptions, platformInvoices] = await Promise.all([
+    const [adminUser, adminPermissions, emailTemplates, customPages, plans, planCategories, complianceRequirements, complianceAudits, systemSettings, rawResources, platformPlans, tenantSubscriptions, platformInvoices, platformPlanRequests] = await Promise.all([
         tenantConnectionManager_1.centralModels.User.findOne({
             $or: [
                 { tenantId },
@@ -99,7 +99,8 @@ async function syncTenantToRemote(tenantId, options) {
         tenantConnectionManager_1.centralModels.Resource.find({}).lean().catch(() => []),
         tenantConnectionManager_1.centralModels.PlatformPlan.find({}).lean().catch(() => []),
         tenantConnectionManager_1.centralModels.TenantSubscription.find({ $or: [{ tenantId }, { tenantId: tenant._id }] }).lean().catch(() => []),
-        tenantConnectionManager_1.centralModels.PlatformInvoice.find({ $or: [{ tenantId }, { tenantId: tenant._id }] }).lean().catch(() => [])
+        tenantConnectionManager_1.centralModels.PlatformInvoice.find({ $or: [{ tenantId }, { tenantId: tenant._id }] }).lean().catch(() => []),
+        tenantConnectionManager_1.centralModels.PlatformPlanRequest.find({ $or: [{ tenantId }, { tenantId: tenant._id }] }).lean().catch(() => [])
     ]);
     const effectiveStatus = tenant.status === 'SUSPENDED'
         ? 'SUSPENDED'
@@ -177,6 +178,8 @@ async function syncTenantToRemote(tenantId, options) {
         platformPlans: platformPlans || [],
         tenantSubscriptions: tenantSubscriptions || [],
         platformInvoices: platformInvoices || [],
+        platformPlanRequests: platformPlanRequests || [],
+        masterApiUrl: process.env.MASTER_API_URL || process.env.BACKEND_PUBLIC_URL || '',
         syncedAt: new Date().toISOString()
     };
     const targetDomainRaw = (options?.targetUrl || tenant.domainUrl || tenant.website || '').trim();

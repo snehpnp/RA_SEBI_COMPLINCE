@@ -13,7 +13,7 @@ import { syncTenantToRemote, syncAllTenantsToRemote } from '../services/tenantSy
 
 async function syncSubscriptionToTenantDb(
   company: any,
-  { plan, subscription, invoice }: { plan?: any; subscription?: any; invoice?: any }
+  { plan, subscription, invoice, planRequest }: { plan?: any; subscription?: any; invoice?: any; planRequest?: any }
 ) {
   try {
     const targetId = company?.tenantId || company?._id || company?.id;
@@ -45,6 +45,11 @@ async function syncSubscriptionToTenantDb(
       const invObj = invoice.toObject ? invoice.toObject() : { ...invoice };
       await tModels.PlatformInvoice.updateOne({ _id: invObj._id }, { $set: invObj }, { upsert: true });
     }
+
+    if (planRequest) {
+      const reqObj = planRequest.toObject ? planRequest.toObject() : { ...planRequest };
+      await tModels.PlatformPlanRequest.updateOne({ _id: reqObj._id }, { $set: reqObj }, { upsert: true });
+    }
   } catch (err: any) {
     console.warn('[SaaS Sync to Tenant DB Warning]:', err?.message || err);
   }
@@ -64,6 +69,7 @@ const PlatformBillingConfig = centralProxy('PlatformBillingConfig');
 const TenantSubscription = centralProxy('TenantSubscription');
 const PlatformInvoice = centralProxy('PlatformInvoice');
 const AllCompany = centralProxy('AllCompany');
+const PlatformPlanRequest = centralProxy('PlatformPlanRequest');
 
 /**
  * 1. GET ALL PLATFORM PLANS
@@ -1119,6 +1125,308 @@ export const submitTenantPlatformOfflinePayment = async (req: AuthenticatedReque
       success: true,
       message: 'Payment details submitted successfully! Your plan will activate once SuperAdmin verifies the transaction.',
       data: subscription
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+/**
+ * 16. SUBMIT PLAN UPGRADE REQUEST (TENANT ADMIN -> SUPERADMIN)
+ */
+export const submitTenantPlanUpgradeRequest = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { planId, remarks } = req.body;
+    const tenantId = req.user?.tenantId;
+    if (!tenantId) return res.status(400).json({ success: false, message: 'Tenant context missing.' });
+    if (!planId) return res.status(400).json({ success: false, message: 'Plan ID is required.' });
+
+    const plan: any = await PlatformPlan.findById(planId).lean();
+    if (!plan) return res.status(404).json({ success: false, message: 'Platform plan not found.' });
+
+    const company: any =
+      (await AllCompany.findOne({ $or: [{ _id: tenantId }, { tenantId }] }).lean()) ||
+      (await dynamicDb.Tenant.findById(tenantId).lean()) ||
+      (await dynamicDb.Tenant.findOne().lean());
+
+    const originHeader = (req.headers.origin as string) || '';
+    const companyDomain = company?.domainUrl || originHeader || `${req.protocol}://${req.get('host')}`;
+    const companyName = company?.companyName || 'Advisory Firm';
+    const companyEmail = company?.email || req.user?.email || '';
+
+    const planRequest: any = await PlatformPlanRequest.create({
+      tenantId: company?._id || tenantId,
+      companyName,
+      companyEmail,
+      companyDomain,
+      requestedByName: req.user?.email || companyName,
+      requestedByEmail: req.user?.email || companyEmail,
+      planId: plan._id,
+      planName: plan.name,
+      planCode: plan.code || '',
+      price: Number(plan.price || 0),
+      durationDays: Number(plan.durationDays || 30),
+      maxActiveClients: Number(plan.maxActiveClients || 0),
+      remarks: (remarks || '').trim(),
+      status: 'PENDING'
+    });
+
+    // Forward to Master SuperAdmin server if running on a separate remote tenant server
+    try {
+      const masterSetting: any = await centralModels.SystemSetting.findOne({ key: 'MASTER_API_URL' }).lean().catch(() => null);
+      const rawMasterUrl = (process.env.MASTER_API_URL || masterSetting?.value || 'https://compliance.pnpuniverse.in/backend').trim().replace(/\/+$/, '');
+      const currentHost = (req.get('host') || '').toLowerCase();
+      const isSameServer = !rawMasterUrl || (currentHost && rawMasterUrl.toLowerCase().includes(currentHost));
+
+      if (!isSameServer) {
+        const apiKey = company?.tenantApiKey || '';
+        const endpoint = rawMasterUrl.endsWith('/api/v1')
+          ? `${rawMasterUrl}/sync/plan-request`
+          : `${rawMasterUrl}/api/v1/sync/plan-request`;
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 5000);
+        await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(apiKey ? { 'x-tenant-api-key': apiKey } : {})
+          },
+          body: JSON.stringify({
+            request: planRequest.toObject ? planRequest.toObject() : planRequest,
+            apiKey
+          }),
+          signal: controller.signal
+        }).catch((err) => console.warn('[Forward Plan Request to Master Warning]:', err?.message || err));
+        clearTimeout(timeoutId);
+      }
+    } catch (fwdErr: any) {
+      console.warn('[Forward Plan Request Warning]:', fwdErr?.message || fwdErr);
+    }
+
+    return res.status(201).json({
+      success: true,
+      message: 'Plan upgrade request sent to Super Admin! You will be notified once reviewed.',
+      data: planRequest
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+/**
+ * 17. GET ALL PLAN UPGRADE REQUESTS (SUPERADMIN)
+ */
+export const getSuperAdminPlanRequests = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { status } = req.query;
+    const filter: any = {};
+    if (status && status !== 'ALL') {
+      filter.status = String(status).toUpperCase();
+    }
+
+    const [requests, pendingCount] = await Promise.all([
+      PlatformPlanRequest.find(filter).sort({ createdAt: -1 }).lean(),
+      PlatformPlanRequest.countDocuments({ status: 'PENDING' })
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      data: requests,
+      pendingCount
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+/**
+ * 18. APPROVE PLAN UPGRADE REQUEST (SUPERADMIN)
+ */
+export const approvePlanUpgradeRequest = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { requestId } = req.params;
+    const planReq: any = await PlatformPlanRequest.findById(requestId);
+    if (!planReq) return res.status(404).json({ success: false, message: 'Plan request not found.' });
+    if (planReq.status !== 'PENDING') {
+      return res.status(400).json({ success: false, message: `Request is already ${planReq.status}.` });
+    }
+
+    const orClauses: any[] = [];
+    if (planReq.tenantId) orClauses.push({ _id: planReq.tenantId }, { tenantId: String(planReq.tenantId) });
+    if (planReq.companyDomain) orClauses.push({ domainUrl: planReq.companyDomain });
+    if (planReq.companyEmail) orClauses.push({ email: planReq.companyEmail });
+    if (planReq.companyName) orClauses.push({ companyName: planReq.companyName });
+
+    const company: any = orClauses.length > 0 ? await AllCompany.findOne({ $or: orClauses }) : null;
+    if (!company) return res.status(404).json({ success: false, message: 'Target company record not found in SuperAdmin.' });
+
+    const plan: any = await PlatformPlan.findById(planReq.planId);
+    if (!plan) return res.status(404).json({ success: false, message: 'Requested platform plan not found.' });
+
+    const startDate = new Date();
+    const duration = Number(plan.durationDays) || 30;
+    const endDate = new Date(startDate);
+    endDate.setDate(endDate.getDate() + Math.max(0, duration - 1));
+    endDate.setHours(23, 59, 59, 999);
+
+    const price = Number(plan.price || 0);
+    const maxActiveClients = Number(plan.maxActiveClients || 0);
+
+    const billingConfig: any = (await PlatformBillingConfig.findOne().lean()) || {
+      companyName: 'Platform Infrastructure Technologies',
+      state: 'DELHI',
+      gstCalculationType: 'EXCLUSIVE',
+      invoicePrefix: 'PLAT-INV-',
+      nextInvoiceSequence: 1001
+    };
+
+    const platformState = (billingConfig.state || 'DELHI').trim().toUpperCase();
+    const companyState = (company.state || '').trim().toUpperCase();
+    const isStateAvailable = Boolean(companyState && companyState !== 'N/A');
+
+    let baseAmount = price;
+    let gstAmount = 0;
+    let cgstAmount = 0;
+    let sgstAmount = 0;
+    let igstAmount = 0;
+    let totalAmount = price;
+    let isInterState = false;
+
+    if (price > 0 && isStateAvailable) {
+      isInterState = companyState !== platformState;
+      if (billingConfig.gstCalculationType === 'INCLUSIVE') {
+        baseAmount = parseFloat((price / 1.18).toFixed(2));
+        gstAmount = parseFloat((price - baseAmount).toFixed(2));
+        totalAmount = price;
+      } else {
+        baseAmount = price;
+        gstAmount = parseFloat((price * 0.18).toFixed(2));
+        totalAmount = parseFloat((baseAmount + gstAmount).toFixed(2));
+      }
+      if (isInterState) {
+        igstAmount = gstAmount;
+      } else {
+        cgstAmount = parseFloat((gstAmount / 2).toFixed(2));
+        sgstAmount = parseFloat((gstAmount - cgstAmount).toFixed(2));
+      }
+    }
+
+    await TenantSubscription.updateMany(
+      { tenantId: company._id, status: 'ACTIVE' },
+      { $set: { status: 'EXPIRED' } }
+    );
+
+    const invoiceStatus: 'GENERATED' | 'PENDING_STATE' | 'NONE' =
+      price === 0 ? 'NONE' : !isStateAvailable ? 'PENDING_STATE' : 'GENERATED';
+
+    const subscription: any = await TenantSubscription.create({
+      tenantId: company._id,
+      planId: plan._id,
+      planName: plan.name,
+      startDate,
+      endDate,
+      status: 'ACTIVE',
+      maxActiveClients,
+      price,
+      baseAmount,
+      gstAmount,
+      totalAmount,
+      isGstInclusive: billingConfig.gstCalculationType === 'INCLUSIVE',
+      assignedBySuperAdmin: true,
+      paymentMode: 'SUPERADMIN_ASSIGNED',
+      remarks: planReq.remarks ? `Approved Request: ${planReq.remarks}` : 'Approved by SuperAdmin from Upgrade Request',
+      invoiceStatus
+    });
+
+    let invoice: any = null;
+    if (invoiceStatus === 'GENERATED') {
+      const invPrefix = billingConfig.invoicePrefix || 'PLAT-INV-';
+      const seq = billingConfig.nextInvoiceSequence || 1001;
+      const invoiceNumber = `${invPrefix}${seq}`;
+      invoice = await PlatformInvoice.create({
+        invoiceNumber,
+        tenantId: company._id,
+        subscriptionId: subscription._id,
+        planId: plan._id,
+        planName: plan.name,
+        invoiceDate: new Date(),
+        status: 'PAID',
+        baseAmount,
+        gstAmount,
+        cgstAmount,
+        sgstAmount,
+        igstAmount,
+        totalAmount,
+        isInterState,
+        platformState,
+        tenantState: companyState,
+        tenantCompanyName: company.companyName || 'Registered Advisory Firm',
+        tenantGstin: company.gst || company.gstin || '',
+        tenantEmail: company.email || ''
+      });
+      subscription.invoiceId = invoice._id;
+      await subscription.save();
+      await PlatformBillingConfig.updateOne({}, { $inc: { nextInvoiceSequence: 1 } });
+    }
+
+    planReq.status = 'APPROVED';
+    planReq.reviewedAt = new Date();
+    planReq.reviewedBy = req.user?.email || 'SuperAdmin';
+    planReq.subscriptionId = subscription._id;
+    await planReq.save();
+
+    await syncSubscriptionToTenantDb(company, { plan, subscription, invoice, planRequest: planReq });
+    syncTenantToRemote(String(company._id), { reason: 'SAAS_PLAN_REQUEST_APPROVED' }).catch((err: any) =>
+      console.warn('[Remote Plan Request Approve Sync Warning]:', err?.message || err)
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: `Request approved! Plan "${plan.name}" assigned and activated for ${company.companyName}.`,
+      data: { planRequest: planReq, subscription, invoice }
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+/**
+ * 19. REJECT PLAN UPGRADE REQUEST (SUPERADMIN)
+ */
+export const rejectPlanUpgradeRequest = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { requestId } = req.params;
+    const { rejectionReason } = req.body;
+    const planReq: any = await PlatformPlanRequest.findById(requestId);
+    if (!planReq) return res.status(404).json({ success: false, message: 'Plan request not found.' });
+    if (planReq.status !== 'PENDING') {
+      return res.status(400).json({ success: false, message: `Request is already ${planReq.status}.` });
+    }
+
+    planReq.status = 'REJECTED';
+    planReq.rejectionReason = (rejectionReason || '').trim() || 'Rejected by Super Admin';
+    planReq.reviewedAt = new Date();
+    planReq.reviewedBy = req.user?.email || 'SuperAdmin';
+    await planReq.save();
+
+    const orClauses: any[] = [];
+    if (planReq.tenantId) orClauses.push({ _id: planReq.tenantId }, { tenantId: String(planReq.tenantId) });
+    if (planReq.companyDomain) orClauses.push({ domainUrl: planReq.companyDomain });
+    if (planReq.companyEmail) orClauses.push({ email: planReq.companyEmail });
+    const company: any = orClauses.length > 0 ? await AllCompany.findOne({ $or: orClauses }) : null;
+
+    if (company) {
+      await syncSubscriptionToTenantDb(company, { planRequest: planReq });
+      syncTenantToRemote(String(company._id), { reason: 'SAAS_PLAN_REQUEST_REJECTED' }).catch((err: any) =>
+        console.warn('[Remote Plan Request Reject Sync Warning]:', err?.message || err)
+      );
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Plan upgrade request rejected.',
+      data: planReq
     });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });

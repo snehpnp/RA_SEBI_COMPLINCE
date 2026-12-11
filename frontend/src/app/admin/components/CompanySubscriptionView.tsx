@@ -36,6 +36,7 @@ export const CompanySubscriptionView: React.FC = () => {
   const [showBankQrModal, setShowBankQrModal] = useState(false);
   const [processingGateway, setProcessingGateway] = useState(false);
   const [submittingOffline, setSubmittingOffline] = useState(false);
+  const [requestingPlanId, setRequestingPlanId] = useState<string | null>(null);
   const [offlineForm, setOfflineForm] = useState({
     paymentMode: 'QR_UPI' as 'QR_UPI' | 'BANK_TRANSFER',
     offlineTransactionRef: '',
@@ -207,6 +208,25 @@ export const CompanySubscriptionView: React.FC = () => {
     }
   };
 
+  const handleRequestPlanUpgrade = async (plan: any) => {
+    const pid = plan._id || plan.id;
+    setRequestingPlanId(pid);
+    try {
+      const res = await api.submitTenantPlanUpgradeRequest({ planId: pid });
+      if (res.success) {
+        toast.success(res.message || 'Plan upgrade request sent to Super Admin!');
+        setShowUpgradeModal(false);
+        fetchSubscription();
+      } else {
+        toast.error(res.message || 'Failed to submit upgrade request.');
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to submit upgrade request.');
+    } finally {
+      setRequestingPlanId(null);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex justify-center items-center p-12">
@@ -215,7 +235,7 @@ export const CompanySubscriptionView: React.FC = () => {
     );
   }
 
-  const { isLegacyUnassigned, company, subscription, activeClientsCount, maxActiveClients, availablePlans, invoices } = data || {};
+  const { isLegacyUnassigned, company, subscription, activeClientsCount, maxActiveClients, availablePlans, invoices, planRequests } = data || {};
   const isStateMissing = !company?.state || company.state.trim() === '' || company.state === 'N/A';
 
   // Calculate calendar days remaining
@@ -418,6 +438,63 @@ export const CompanySubscriptionView: React.FC = () => {
         )}
       </div>
 
+      {/* Plan Upgrade Requests History */}
+      {Array.isArray(planRequests) && planRequests.length > 0 && (
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-2xl p-6 shadow-sm space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-3">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 uppercase tracking-wider">
+              <Zap className="w-4 h-4 text-primary-500" />
+              Plan Upgrade Requests
+            </h3>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-white/10 text-slate-500">
+                  <th className="py-2 font-semibold">Requested Plan</th>
+                  <th className="py-2 font-semibold">Price / Duration</th>
+                  <th className="py-2 font-semibold">Requested At</th>
+                  <th className="py-2 font-semibold">Status</th>
+                  <th className="py-2 font-semibold">Remarks / Reason</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                {planRequests.map((reqItem: any) => (
+                  <tr key={reqItem._id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30">
+                    <td className="py-3 font-bold text-slate-900 dark:text-white">
+                      {reqItem.planName}
+                      {reqItem.planCode && <span className="ml-1.5 text-[10px] font-mono text-primary-500">({reqItem.planCode})</span>}
+                    </td>
+                    <td className="py-3 text-slate-600 dark:text-slate-300">
+                      {reqItem.price === 0 ? 'FREE' : `₹${Number(reqItem.price || 0).toLocaleString('en-IN')}`} / {reqItem.durationDays}d
+                    </td>
+                    <td className="py-3 text-slate-500">
+                      {new Date(reqItem.createdAt).toLocaleString('en-IN')}
+                    </td>
+                    <td className="py-3">
+                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                        reqItem.status === 'APPROVED'
+                          ? 'bg-emerald-500/10 text-emerald-600'
+                          : reqItem.status === 'REJECTED'
+                          ? 'bg-rose-500/10 text-rose-600'
+                          : 'bg-amber-500/10 text-amber-600'
+                      }`}>
+                        {reqItem.status === 'APPROVED' ? 'Approved' : reqItem.status === 'REJECTED' ? 'Rejected' : 'Pending'}
+                      </span>
+                    </td>
+                    <td className="py-3 text-slate-500">
+                      {reqItem.status === 'REJECTED'
+                        ? (reqItem.rejectionReason || 'Rejected by Super Admin')
+                        : (reqItem.remarks || '-')}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* Upgrade / Explore Plans Modal */}
       {showUpgradeModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
@@ -537,12 +614,18 @@ export const CompanySubscriptionView: React.FC = () => {
                       // Fallback when both are disabled
                       return (
                         <button
-                          onClick={() => {
-                            toast('Please contact SuperAdmin to purchase or assign this plan.', { icon: 'ℹ️' });
-                          }}
-                          className="w-full py-2.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 transition text-center"
+                          disabled={requestingPlanId === (p._id || p.id)}
+                          onClick={() => handleRequestPlanUpgrade(p)}
+                          className="w-full py-2.5 rounded-xl text-xs font-bold bg-primary-600 hover:bg-primary-500 text-white transition text-center flex items-center justify-center gap-1.5 disabled:opacity-60 shadow-sm"
                         >
-                          Request Plan Upgrade
+                          {requestingPlanId === (p._id || p.id) ? (
+                            <>
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              Sending Request...
+                            </>
+                          ) : (
+                            'Request Plan Upgrade'
+                          )}
                         </button>
                       );
                     })()}

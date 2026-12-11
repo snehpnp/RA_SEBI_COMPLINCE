@@ -78,7 +78,12 @@ export const PlatformPlansTab: React.FC<Props> = ({ companies }) => {
   const [plans, setPlans] = useState<any[]>([]);
   const [billingConfig, setBillingConfig] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [subTab, setSubTab] = useState<'plans' | 'billingConfig' | 'assignHistory'>('plans');
+  const [subTab, setSubTab] = useState<'plans' | 'billingConfig' | 'assignHistory' | 'planRequests'>('plans');
+  const [planRequests, setPlanRequests] = useState<any[]>([]);
+  const [requestsLoading, setRequestsLoading] = useState(false);
+  const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
+  const [requestFilter, setRequestFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('ALL');
+  const [processingRequestId, setProcessingRequestId] = useState<string | null>(null);
 
   // Plan Modal state
   const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
@@ -140,9 +145,71 @@ export const PlatformPlansTab: React.FC<Props> = ({ companies }) => {
     }
   };
 
+  const loadPlanRequests = async (statusFilter = requestFilter) => {
+    setRequestsLoading(true);
+    try {
+      const res = await api.getSuperAdminPlanRequests(statusFilter);
+      if (res.success) {
+        setPlanRequests(res.data || []);
+        setPendingRequestsCount(res.pendingCount ?? 0);
+      }
+    } catch {
+      toast.error('Failed to load plan upgrade requests.');
+    } finally {
+      setRequestsLoading(false);
+    }
+  };
+
   useEffect(() => {
     fetchData();
+    loadPlanRequests('ALL');
   }, []);
+
+  useEffect(() => {
+    if (subTab === 'planRequests') {
+      loadPlanRequests(requestFilter);
+    }
+  }, [subTab, requestFilter]);
+
+  const handleApprovePlanRequest = async (reqId: string) => {
+    if (!window.confirm('Approve this plan upgrade request? The plan will be assigned and activated for this company.')) {
+      return;
+    }
+    setProcessingRequestId(reqId);
+    try {
+      const res = await api.approvePlanUpgradeRequest(reqId);
+      if (res.success) {
+        toast.success(res.message || 'Plan request approved and assigned!');
+        loadPlanRequests(requestFilter);
+        if (subTab === 'assignHistory') loadUnifiedHistory(selectedHistoryCompany);
+      } else {
+        toast.error(res.message || 'Failed to approve request.');
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'Error approving request.');
+    } finally {
+      setProcessingRequestId(null);
+    }
+  };
+
+  const handleRejectPlanRequest = async (reqId: string) => {
+    const reason = window.prompt('Enter rejection reason (optional):', 'Rejected by Super Admin');
+    if (reason === null) return;
+    setProcessingRequestId(reqId);
+    try {
+      const res = await api.rejectPlanUpgradeRequest(reqId, reason);
+      if (res.success) {
+        toast.success(res.message || 'Plan request rejected.');
+        loadPlanRequests(requestFilter);
+      } else {
+        toast.error(res.message || 'Failed to reject request.');
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'Error rejecting request.');
+    } finally {
+      setProcessingRequestId(null);
+    }
+  };
 
   // Save Plan
   const handleSavePlan = async (e: React.FormEvent) => {
@@ -521,6 +588,22 @@ export const PlatformPlansTab: React.FC<Props> = ({ companies }) => {
           }`}
         >
           Company Subscriptions & Invoices
+        </button>
+
+        <button
+          onClick={() => setSubTab('planRequests')}
+          className={`pb-3 font-semibold transition border-b-2 flex items-center gap-2 ${
+            subTab === 'planRequests'
+              ? 'border-primary-500 text-primary-600 dark:text-primary-400'
+              : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+          }`}
+        >
+          <span>Plan Requests</span>
+          {pendingRequestsCount > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white">
+              {pendingRequestsCount}
+            </span>
+          )}
         </button>
       </div>
 
@@ -1332,6 +1415,141 @@ export const PlatformPlansTab: React.FC<Props> = ({ companies }) => {
                         </tr>
                       );
                     })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* SUBTAB 4: PLAN UPGRADE REQUESTS */}
+      {subTab === 'planRequests' && (
+        <div className="space-y-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-2xl p-6 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-white/10 pb-4">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-primary-500" />
+                  Company Plan Upgrade Requests
+                </h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Review incoming plan upgrade requests from RA companies, including source domain, timestamp, and approval status.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {(['ALL', 'PENDING', 'APPROVED', 'REJECTED'] as const).map((st) => (
+                  <button
+                    key={st}
+                    onClick={() => setRequestFilter(st)}
+                    className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition ${
+                      requestFilter === st
+                        ? 'bg-primary-600 text-white shadow-sm'
+                        : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
+                    }`}
+                  >
+                    {st}
+                  </button>
+                ))}
+                <button
+                  onClick={() => loadPlanRequests(requestFilter)}
+                  className="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-slate-100 dark:bg-white/10 hover:bg-slate-200 text-slate-700 dark:text-slate-200 transition"
+                >
+                  Refresh
+                </button>
+              </div>
+            </div>
+
+            {requestsLoading ? (
+              <div className="flex justify-center p-10">
+                <Loader2 className="w-7 h-7 animate-spin text-primary-500" />
+              </div>
+            ) : planRequests.length === 0 ? (
+              <div className="text-center py-10 text-xs text-slate-500">
+                No plan upgrade requests found.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 dark:border-white/10 text-slate-500">
+                      <th className="py-3 px-3">Company & Source</th>
+                      <th className="py-3 px-2">Requested Plan</th>
+                      <th className="py-3 px-2">Requested By</th>
+                      <th className="py-3 px-2">Date & Time</th>
+                      <th className="py-3 px-2">Status</th>
+                      <th className="py-3 px-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                    {planRequests.map((r: any) => (
+                      <tr key={r._id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition">
+                        <td className="py-3 px-3">
+                          <div className="font-bold text-slate-900 dark:text-white">{r.companyName || 'Advisory Firm'}</div>
+                          <div className="text-[10px] text-slate-500">{r.companyEmail || 'N/A'}</div>
+                          {r.companyDomain && (
+                            <div className="text-[10px] text-primary-600 dark:text-primary-400 font-mono truncate max-w-[220px]">
+                              {r.companyDomain}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3 px-2">
+                          <div className="font-bold text-slate-900 dark:text-white">{r.planName}</div>
+                          <div className="text-[10px] text-slate-500">
+                            {r.price === 0 ? 'FREE' : `₹${Number(r.price || 0).toLocaleString('en-IN')}`} / {r.durationDays}d · {r.maxActiveClients === 0 ? 'Unlimited' : `${r.maxActiveClients} Clients`}
+                          </div>
+                        </td>
+                        <td className="py-3 px-2">
+                          <div className="text-slate-700 dark:text-slate-300 font-medium">{r.requestedByEmail || r.requestedByName || 'Admin'}</div>
+                          {r.remarks && <div className="text-[10px] text-slate-500 max-w-[180px] truncate" title={r.remarks}>{r.remarks}</div>}
+                        </td>
+                        <td className="py-3 px-2 text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                          {new Date(r.createdAt).toLocaleString('en-IN')}
+                        </td>
+                        <td className="py-3 px-2">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                            r.status === 'APPROVED'
+                              ? 'bg-emerald-500/10 text-emerald-600'
+                              : r.status === 'REJECTED'
+                              ? 'bg-rose-500/10 text-rose-600'
+                              : 'bg-amber-500/10 text-amber-600'
+                          }`}>
+                            {r.status === 'APPROVED' ? 'Approved' : r.status === 'REJECTED' ? 'Rejected' : 'Pending'}
+                          </span>
+                          {r.status === 'REJECTED' && r.rejectionReason && (
+                            <div className="text-[10px] text-rose-500 mt-0.5 max-w-[160px] truncate" title={r.rejectionReason}>
+                              {r.rejectionReason}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3 px-3 text-right">
+                          {r.status === 'PENDING' ? (
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                disabled={processingRequestId === r._id}
+                                onClick={() => handleApprovePlanRequest(r._id)}
+                                className="px-2.5 py-1 rounded text-[10px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition inline-flex items-center gap-1 disabled:opacity-50"
+                              >
+                                {processingRequestId === r._id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
+                                Approve
+                              </button>
+                              <button
+                                disabled={processingRequestId === r._id}
+                                onClick={() => handleRejectPlanRequest(r._id)}
+                                className="px-2.5 py-1 rounded text-[10px] font-bold bg-rose-600 hover:bg-rose-500 text-white transition inline-flex items-center gap-1 disabled:opacity-50"
+                              >
+                                <X className="w-3 h-3" />
+                                Reject
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-[10px] text-slate-400">
+                              {r.reviewedAt ? new Date(r.reviewedAt).toLocaleDateString('en-IN') : 'Reviewed'}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>

@@ -107,7 +107,7 @@ app.use(tenantResolverMiddleware);
 app.use('/api/v1', router);
 app.use('/third-party-api', thirdPartyRoutes);
 
-// Health check endpoint
+// Health check endpoint180839
 app.get('/health', async (req: express.Request, res: express.Response) => {
   try {
     if (centralConnection.readyState !== 1) {

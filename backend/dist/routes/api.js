@@ -205,6 +205,7 @@ router.post('/super-admin/verify-domain', auth_1.authenticateJWT, (0, auth_1.req
 router.post('/sync/bootstrap', tenantSyncController_1.bootstrapTenant);
 router.post('/sync/tenant', tenantSyncController_1.bootstrapTenant);
 router.post('/sync/update', tenantSyncController_1.syncTenantUpdate);
+router.post('/sync/plan-request', tenantSyncController_1.receivePlanRequestFromTenant);
 router.post('/sync/status', tenantSyncController_1.syncTenantStatus);
 router.post('/sync/delete', tenantSyncController_1.syncTenantDelete);
 router.get('/sync/config', tenantSyncController_1.getTenantSyncConfig);
@@ -236,6 +237,9 @@ router.get('/super-admin/invoices/:invoiceId/download', auth_1.authenticateJWT, 
 router.post('/super-admin/billing-config/test-gateway', auth_1.authenticateJWT, (0, auth_1.requireRoles)(['SUPER_ADMIN']), saasPlanController_1.testPlatformGateway);
 router.get('/super-admin/unified-subscriptions', auth_1.authenticateJWT, (0, auth_1.requireRoles)(['SUPER_ADMIN']), saasPlanController_1.getUnifiedPlatformSubscriptions);
 router.patch('/super-admin/subscriptions/:subscriptionId/approve', auth_1.authenticateJWT, (0, auth_1.requireRoles)(['SUPER_ADMIN']), saasPlanController_1.approveOfflineSubscription);
+router.get('/super-admin/plan-requests', auth_1.authenticateJWT, (0, auth_1.requireRoles)(['SUPER_ADMIN']), saasPlanController_1.getSuperAdminPlanRequests);
+router.patch('/super-admin/plan-requests/:requestId/approve', auth_1.authenticateJWT, (0, auth_1.requireRoles)(['SUPER_ADMIN']), saasPlanController_1.approvePlanUpgradeRequest);
+router.patch('/super-admin/plan-requests/:requestId/reject', auth_1.authenticateJWT, (0, auth_1.requireRoles)(['SUPER_ADMIN']), saasPlanController_1.rejectPlanUpgradeRequest);
 router.put('/super-admin/compliance-rules/:id', auth_1.authenticateJWT, (0, auth_1.requireRoles)(['SUPER_ADMIN']), superAdminController_1.updateComplianceRule);
 router.get('/super-admin/telemetry', auth_1.authenticateJWT, (0, auth_1.requireRoles)(['SUPER_ADMIN']), superAdminController_1.getGlobalTelemetry);
 router.get('/super-admin/dashboard', auth_1.authenticateJWT, (0, auth_1.requireRoles)(['SUPER_ADMIN']), superAdminController_1.getGlobalTelemetry);
@@ -279,6 +283,7 @@ router.get('/admin/exports/gst-sheet', auth_1.authenticateJWT, (0, auth_1.requir
 router.get('/admin/exports/research-reports', auth_1.authenticateJWT, (0, auth_1.requireAnyPermission)(['ACCESS_BULK_EXPORTS', 'EXPORT_DATA']), adminController_1.exportResearchReportsZip);
 // --- TENANT ADMIN COMPANY SUBSCRIPTION & UPGRADE ROUTE ---
 router.get('/admin/my-company-subscription', auth_1.authenticateJWT, (0, auth_1.requireRoles)(['ADMIN']), tenantCompanySubscriptionController_1.getMyCompanySubscription);
+router.post('/admin/request-plan-upgrade', auth_1.authenticateJWT, (0, auth_1.requireRoles)(['ADMIN']), saasPlanController_1.submitTenantPlanUpgradeRequest);
 router.get('/admin/platform-invoices/:invoiceId/download', auth_1.authenticateJWT, (0, auth_1.requireRoles)(['ADMIN']), saasPlanController_1.downloadPlatformInvoice);
 router.get('/tenant-subscription/payment-options', auth_1.authenticateJWT, (0, auth_1.requireRoles)(['ADMIN']), saasPlanController_1.getPlatformPaymentOptions);
 router.post('/tenant-subscription/gateway/order', auth_1.authenticateJWT, (0, auth_1.requireRoles)(['ADMIN']), saasPlanController_1.initiateTenantPlatformGatewayOrder);

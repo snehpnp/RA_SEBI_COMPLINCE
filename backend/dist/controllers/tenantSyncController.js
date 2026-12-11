@@ -33,7 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getTenantSyncConfig = exports.syncTenantDelete = exports.syncTenantStatus = exports.syncTenantUpdate = exports.bootstrapTenant = void 0;
+exports.getTenantSyncConfig = exports.syncTenantDelete = exports.syncTenantStatus = exports.receivePlanRequestFromTenant = exports.syncTenantUpdate = exports.bootstrapTenant = void 0;
 const db_1 = __importStar(require("../config/db"));
 const tenantProvisionService_1 = require("../services/tenantProvisionService");
 /**
@@ -104,7 +104,7 @@ exports.bootstrapTenant = bootstrapTenant;
 const syncTenantUpdate = async (req, res) => {
     try {
         const apiKey = req.headers['x-tenant-api-key'] || req.body.apiKey;
-        const { tenant, adminUser, permissions, platformPlans, tenantSubscriptions, platformInvoices, action, status } = req.body;
+        const { tenant, adminUser, permissions, platformPlans, tenantSubscriptions, platformInvoices, platformPlanRequests, masterApiUrl, action, status } = req.body;
         // Check if tenant already exists in local DB
         let localTenant = await db_1.default.Tenant.findOne({}).lean();
         if (!localTenant && tenant) {
@@ -190,6 +190,16 @@ const syncTenantUpdate = async (req, res) => {
                 }
             }
         }
+        if (Array.isArray(platformPlanRequests) && platformPlanRequests.length > 0) {
+            for (const pr of platformPlanRequests) {
+                if (pr?._id) {
+                    await db_1.centralModels.PlatformPlanRequest.updateOne({ _id: pr._id }, { $set: pr }, { upsert: true });
+                }
+            }
+        }
+        if (masterApiUrl && typeof masterApiUrl === 'string' && masterApiUrl.trim()) {
+            await db_1.centralModels.SystemSetting.updateOne({ key: 'MASTER_API_URL' }, { $set: { key: 'MASTER_API_URL', value: masterApiUrl.trim() } }, { upsert: true }).catch(() => { });
+        }
         return res.status(200).json({
             success: true,
             action: action || 'UPDATE',
@@ -207,6 +217,52 @@ const syncTenantUpdate = async (req, res) => {
     }
 };
 exports.syncTenantUpdate = syncTenantUpdate;
+/**
+ * Receive a Plan Upgrade Request pushed from a remote company server.
+ * POST /api/v1/sync/plan-request
+ */
+const receivePlanRequestFromTenant = async (req, res) => {
+    try {
+        const apiKey = req.headers['x-tenant-api-key'] || req.body?.apiKey;
+        const incoming = req.body?.request || req.body;
+        if (!incoming || !incoming.planId) {
+            return res.status(400).json({ success: false, message: 'Invalid plan request payload.' });
+        }
+        const orClauses = [];
+        if (apiKey)
+            orClauses.push({ tenantApiKey: apiKey });
+        if (incoming.tenantId)
+            orClauses.push({ _id: incoming.tenantId }, { tenantId: String(incoming.tenantId) });
+        if (incoming.companyDomain)
+            orClauses.push({ domainUrl: incoming.companyDomain });
+        if (incoming.companyEmail)
+            orClauses.push({ email: incoming.companyEmail });
+        const company = orClauses.length > 0
+            ? await db_1.centralModels.AllCompany.findOne({ $or: orClauses }).lean()
+            : null;
+        const payloadToSave = {
+            ...incoming,
+            tenantId: company?._id || incoming.tenantId || null,
+            companyName: company?.companyName || incoming.companyName || 'Advisory Firm',
+            companyEmail: company?.email || incoming.companyEmail || '',
+            companyDomain: company?.domainUrl || incoming.companyDomain || '',
+            status: incoming.status || 'PENDING'
+        };
+        let saved;
+        if (incoming._id) {
+            saved = await db_1.centralModels.PlatformPlanRequest.findOneAndUpdate({ _id: incoming._id }, { $set: payloadToSave }, { upsert: true, new: true });
+        }
+        else {
+            saved = await db_1.centralModels.PlatformPlanRequest.create(payloadToSave);
+        }
+        return res.status(200).json({ success: true, data: saved });
+    }
+    catch (error) {
+        console.error('Error receiving plan request from tenant:', error);
+        return res.status(500).json({ success: false, message: error.message });
+    }
+};
+exports.receivePlanRequestFromTenant = receivePlanRequestFromTenant;
 /**
  * Universal Endpoint to change status (Stop/Start/Suspend/Activate) on the deployed instance.
  * POST /api/v1/sync/status

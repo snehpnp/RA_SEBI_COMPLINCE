@@ -56,6 +56,7 @@ import { PlatformPlan, PlatformPlanSchema, IPlatformPlan } from './PlatformPlan'
 import { PlatformBillingConfig, PlatformBillingConfigSchema, IPlatformBillingConfig } from './PlatformBillingConfig';
 import { TenantSubscription, TenantSubscriptionSchema, ITenantSubscription } from './TenantSubscription';
 import { PlatformInvoice, PlatformInvoiceSchema, IPlatformInvoice } from './PlatformInvoice';
+import { PlatformPlanRequest, PlatformPlanRequestSchema, IPlatformPlanRequest } from './PlatformPlanRequest';
 
 // Re-export all models and interfaces
 export {
@@ -113,7 +114,8 @@ export {
   PlatformPlan, PlatformPlanSchema, IPlatformPlan,
   PlatformBillingConfig, PlatformBillingConfigSchema, IPlatformBillingConfig,
   TenantSubscription, TenantSubscriptionSchema, ITenantSubscription,
-  PlatformInvoice, PlatformInvoiceSchema, IPlatformInvoice
+  PlatformInvoice, PlatformInvoiceSchema, IPlatformInvoice,
+  PlatformPlanRequest, PlatformPlanRequestSchema, IPlatformPlanRequest
 };
 
 /**
@@ -171,6 +173,7 @@ export interface ITenantModels {
   PlatformBillingConfig: Model<IPlatformBillingConfig>;
   TenantSubscription: Model<ITenantSubscription>;
   PlatformInvoice: Model<IPlatformInvoice>;
+  PlatformPlanRequest: Model<IPlatformPlanRequest>;
 
   // Lowercase / camelCase aliases
   tenant: Model<ITenant>;
@@ -288,6 +291,7 @@ export function registerTenantModels(connection: Connection): ITenantModels {
     PlatformBillingConfig: (connection.models.PlatformBillingConfig || connection.model<IPlatformBillingConfig>('PlatformBillingConfig', PlatformBillingConfigSchema, 'PlatformBillingConfig')) as Model<IPlatformBillingConfig>,
     TenantSubscription: (connection.models.TenantSubscription || connection.model<ITenantSubscription>('TenantSubscription', TenantSubscriptionSchema, 'TenantSubscription')) as Model<ITenantSubscription>,
     PlatformInvoice: (connection.models.PlatformInvoice || connection.model<IPlatformInvoice>('PlatformInvoice', PlatformInvoiceSchema, 'PlatformInvoice')) as Model<IPlatformInvoice>,
+    PlatformPlanRequest: (connection.models.PlatformPlanRequest || connection.model<IPlatformPlanRequest>('PlatformPlanRequest', PlatformPlanRequestSchema, 'PlatformPlanRequest')) as Model<IPlatformPlanRequest>,
     Occupation: (connection.models.Occupation || connection.model<IOccupation>('Occupation', OccupationSchema, 'Occupation')) as Model<IOccupation>,
     SmsTemplate: (connection.models.SmsTemplate || connection.model<ISmsTemplate>('SmsTemplate', SmsTemplateSchema, 'SmsTemplate')) as Model<ISmsTemplate>,
     ClientCallRecording: (connection.models.ClientCallRecording || connection.model<IClientCallRecording>('ClientCallRecording', ClientCallRecordingSchema, 'ClientCallRecording')) as Model<IClientCallRecording>,
