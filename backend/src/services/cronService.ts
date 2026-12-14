@@ -1,5 +1,6 @@
 import cron from 'node-cron';
-import { ComplianceAudit, ComplianceAlert, Penalty } from '../config/db';
+import nodemailer from 'nodemailer';
+import { ComplianceAudit, ComplianceAlert, Penalty, centralModels } from '../config/db';
 
 export const evaluatePendingChecklistAudits = async () => {
   console.log(`⏱️ [CHECKLIST CRON - ${new Date().toLocaleTimeString()}] Checking pending checklist tasks & audit deadlines...`);
@@ -25,6 +26,12 @@ export const evaluatePendingChecklistAudits = async () => {
       const tenant = audit.tenant;
       if (!tenant?.isLive) continue;
       if (tenant?.complianceCutoffDate && new Date(audit.dueDate) < new Date(tenant.complianceCutoffDate)) continue;
+
+      // Skip Part-time RA client limit rule for Full-Time RAs
+      const reqText = (audit.requirement?.requirement || '').toLowerCase();
+      if (tenant?.raType !== 'PART_TIME' && (audit.requirement?.serialNo === 13 || reqText.includes('part-time ra client limit'))) {
+        continue;
+      }
 
       const timeDiff = new Date(audit.dueDate).getTime() - now.getTime();
       const daysRemaining = Math.ceil(timeDiff / (1000 * 3600 * 24));
@@ -96,12 +103,145 @@ export const evaluatePendingChecklistAudits = async () => {
   }
 };
 
+export const evaluateTenantSubscriptionExpiries = async () => {
+  try {
+    const now = new Date();
+    const sevenDaysFromNow = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+
+    const subs: any[] = await centralModels.TenantSubscription.find({
+      status: 'ACTIVE',
+      endDate: { $lte: sevenDaysFromNow }
+    })
+      .populate('tenantId')
+      .populate('planId')
+      .lean();
+
+    if (!subs.length) return;
+
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const smtpSetting: any = await centralModels.SystemSetting.findOne({ key: 'SUPER_ADMIN_SMTP' }).lean();
+    const smtpCfg = smtpSetting?.value?.smtpHost && smtpSetting?.value?.smtpUser ? smtpSetting.value : null;
+
+    for (const sub of subs) {
+      const tenant: any = sub.tenantId;
+      const plan: any = sub.planId;
+      if (!tenant || !sub.endDate) continue;
+
+      const tenantId = tenant._id || tenant.id;
+      const companyName = tenant.companyName || 'Company';
+      const planName = plan?.name || 'Platform Plan';
+      const daysLeft = Math.ceil((new Date(sub.endDate).getTime() - now.getTime()) / (1000 * 3600 * 24));
+
+      let thresholdTag = '';
+      if (daysLeft <= 0) thresholdTag = 'EXPIRED';
+      else if (daysLeft <= 1) thresholdTag = '1_DAY';
+      else if (daysLeft <= 3) thresholdTag = '3_DAYS';
+      else if (daysLeft <= 7) thresholdTag = '7_DAYS';
+      else continue;
+
+      const companyMsg =
+        daysLeft <= 0
+          ? `Your ${planName} subscription has expired. Please renew immediately to avoid service interruption.`
+          : `Your ${planName} subscription will expire in ${daysLeft} day(s) (${new Date(sub.endDate).toLocaleDateString('en-IN')}). Please renew soon.`;
+
+      const superAdminMsg =
+        daysLeft <= 0
+          ? `${companyName}'s ${planName} subscription has EXPIRED.`
+          : `${companyName}'s ${planName} subscription expires in ${daysLeft} day(s).`;
+
+      // Notify Company Admin (avoid duplicate on same day)
+      const existingCompanyNotif = await centralModels.NotificationLog.findOne({
+        tenantId,
+        type: `PLAN_EXPIRY_${thresholdTag}`,
+        createdAt: { $gte: todayStart }
+      }).lean();
+
+      if (!existingCompanyNotif) {
+        await centralModels.NotificationLog.create({
+          tenantId,
+          type: `PLAN_EXPIRY_${thresholdTag}`,
+          title: daysLeft <= 0 ? 'Platform Plan Expired' : 'Platform Plan Expiring Soon',
+          message: companyMsg,
+          channel: 'IN_APP',
+          status: 'SENT'
+        });
+
+        const companyEmail = tenant.companyEmail || tenant.email;
+        if (companyEmail && smtpCfg?.smtpHost && smtpCfg?.smtpUser) {
+          try {
+            const transporter = nodemailer.createTransport({
+              host: smtpCfg.smtpHost,
+              port: Number(smtpCfg.smtpPort || 587),
+              secure: Number(smtpCfg.smtpPort) === 465,
+              auth: { user: smtpCfg.smtpUser, pass: smtpCfg.smtpPassword }
+            });
+            await transporter.sendMail({
+              from: smtpCfg.smtpFrom || smtpCfg.smtpUser,
+              to: companyEmail,
+              subject: daysLeft <= 0 ? `Platform Plan Expired - ${companyName}` : `Platform Plan Expiring in ${daysLeft} Day(s) - ${companyName}`,
+              text: companyMsg
+            });
+          } catch (mailErr) {
+            console.error('[CRON] Failed to send plan expiry email to company:', mailErr);
+          }
+        }
+      }
+
+      // Notify Super Admin (avoid duplicate on same day)
+      const existingSuperNotif = await centralModels.NotificationLog.findOne({
+        type: `COMPANY_PLAN_EXPIRY_${thresholdTag}`,
+        message: superAdminMsg,
+        createdAt: { $gte: todayStart }
+      }).lean();
+
+      if (!existingSuperNotif) {
+        await centralModels.NotificationLog.create({
+          tenantId,
+          type: `COMPANY_PLAN_EXPIRY_${thresholdTag}`,
+          title: daysLeft <= 0 ? `Company Plan Expired: ${companyName}` : `Company Plan Expiring: ${companyName}`,
+          message: superAdminMsg,
+          channel: 'IN_APP',
+          status: 'SENT'
+        });
+
+        const superAdminRole: any = await centralModels.Role.findOne({ name: 'SUPER_ADMIN' }).lean();
+        const superAdminUser: any = superAdminRole
+          ? await centralModels.User.findOne({ roleId: superAdminRole._id }).lean()
+          : null;
+        const superAdminEmail = superAdminUser?.email || process.env.SUPER_ADMIN_EMAIL || smtpCfg?.smtpUser;
+        if (superAdminEmail && smtpCfg?.smtpHost && smtpCfg?.smtpUser) {
+          try {
+            const transporter = nodemailer.createTransport({
+              host: smtpCfg.smtpHost,
+              port: Number(smtpCfg.smtpPort || 587),
+              secure: Number(smtpCfg.smtpPort) === 465,
+              auth: { user: smtpCfg.smtpUser, pass: smtpCfg.smtpPassword }
+            });
+            await transporter.sendMail({
+              from: smtpCfg.smtpFrom || smtpCfg.smtpUser,
+              to: superAdminEmail,
+              subject: daysLeft <= 0 ? `Company Plan Expired: ${companyName}` : `Company Plan Expiring: ${companyName}`,
+              text: superAdminMsg
+            });
+          } catch (mailErr) {
+            console.error('[CRON] Failed to send plan expiry email to super admin:', mailErr);
+          }
+        }
+      }
+    }
+  } catch (error) {
+    console.error('[CRON] Error checking tenant subscription expiries:', error);
+  }
+};
+
 export const initCronJobs = () => {
   console.log('⏰ [CRON ENGINE] Checklist & Deadline Cron initialized (Scheduled daily & hourly)');
   // Run daily at midnight (12:00 AM)
   cron.schedule('0 0 * * *', evaluatePendingChecklistAudits);
   // Also run hourly so daytime deadlines and daytime restarts are caught
   cron.schedule('0 * * * *', evaluatePendingChecklistAudits);
+  // Check company platform plan expiries daily at 9:00 AM
+  cron.schedule('0 9 * * *', evaluateTenantSubscriptionExpiries);
 
   // Evaluate once on startup after 3 seconds
   setTimeout(() => {

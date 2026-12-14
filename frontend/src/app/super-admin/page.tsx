@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { ShieldCheck, LogOut, Plus, Landmark, Users, BellRing, ClipboardList, RefreshCw, CheckCircle2, XCircle, Search, Loader2, Eye, Edit, Trash2, Power, PowerOff, RotateCcw, AlertTriangle, Key, User, FileText, ChevronLeft, ChevronRight, Download, EyeOff, Menu, X, Copy, Check, Database, Sparkles, Globe, Send, Server, CreditCard } from 'lucide-react';
+import { ShieldCheck, LogOut, Plus, Landmark, Users, BellRing, ClipboardList, RefreshCw, CheckCircle2, XCircle, Search, Loader2, Eye, Edit, Trash2, Power, PowerOff, RotateCcw, AlertTriangle, Key, User, FileText, ChevronLeft, ChevronRight, Download, EyeOff, Menu, X, Copy, Check, Database, Sparkles, Globe, Send, Server, CreditCard, Settings } from 'lucide-react';
 import api from '../../services/api';
 import { formatPan } from '../../utils/formatters';
 import SuperAdminResourcesTab from '@/components/SuperAdminResourcesTab';
@@ -68,7 +68,10 @@ function SuperAdminDashboardContent() {
   const { appName, logoUrl: appLogo } = useBranding();
   const [user, setUser] = useState<any>(null);
   const [showPassword, setShowPassword] = useState(false);
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'companies' | 'plans' | 'matrix' | 'audit' | 'resources' | 'profile' | 'compliance'>(() => {
+  const [saSmtp, setSaSmtp] = useState({ smtpHost: '', smtpPort: '587', smtpUser: '', smtpPassword: '', smtpFrom: '' });
+  const [saSmtpSaving, setSaSmtpSaving] = useState(false);
+
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'companies' | 'plans' | 'matrix' | 'audit' | 'resources' | 'profile' | 'compliance' | 'smtp'>(() => {
     if (typeof window !== 'undefined') {
       return (localStorage.getItem('superAdminActiveTab') as any) || 'dashboard';
     }
@@ -1111,7 +1114,8 @@ function SuperAdminDashboardContent() {
             { id: 'matrix', label: 'Compliance Matrix', icon: ShieldCheck },
             { id: 'compliance', label: 'Compliance Center', icon: AlertTriangle },
             { id: 'audit', label: 'Audit Trails', icon: ClipboardList },
-            { id: 'resources', label: 'Resources', icon: FileText }
+            { id: 'resources', label: 'Resources', icon: FileText },
+            { id: 'smtp', label: 'SMTP Settings', icon: Settings }
           ].map((item) => {
             const isActive = activeTab === item.id;
             return (
@@ -1246,6 +1250,119 @@ function SuperAdminDashboardContent() {
         )}
 
         {/* 4. RESOURCES TAB */}
+        {activeTab === 'smtp' && (
+          <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-white/10 rounded-2xl p-6 max-w-2xl space-y-5 shadow-sm">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">Super Admin SMTP Settings</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                Emails to companies (such as platform plan expiry alerts) will be sent from this SMTP configuration.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">SMTP Host</label>
+                <input
+                  type="text"
+                  value={saSmtp.smtpHost}
+                  onChange={e => setSaSmtp({ ...saSmtp, smtpHost: e.target.value })}
+                  placeholder="smtp.gmail.com"
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-900"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">SMTP Port</label>
+                <input
+                  type="number"
+                  value={saSmtp.smtpPort}
+                  onChange={e => setSaSmtp({ ...saSmtp, smtpPort: e.target.value })}
+                  placeholder="587"
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-900"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">SMTP User / Email</label>
+                <input
+                  type="email"
+                  value={saSmtp.smtpUser}
+                  onChange={e => setSaSmtp({ ...saSmtp, smtpUser: e.target.value })}
+                  placeholder="alerts@yourdomain.com"
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-900"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">SMTP Password</label>
+                <input
+                  type="password"
+                  value={saSmtp.smtpPassword}
+                  onChange={e => setSaSmtp({ ...saSmtp, smtpPassword: e.target.value })}
+                  placeholder="••••••••"
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-900"
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">From Email (Optional)</label>
+                <input
+                  type="email"
+                  value={saSmtp.smtpFrom}
+                  onChange={e => setSaSmtp({ ...saSmtp, smtpFrom: e.target.value })}
+                  placeholder="noreply@yourdomain.com"
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-900"
+                />
+              </div>
+            </div>
+            <div className="flex items-center gap-3 pt-2">
+              <button
+                type="button"
+                disabled={saSmtpSaving}
+                onClick={async () => {
+                  setSaSmtpSaving(true);
+                  try {
+                    const res = await api.updateSuperAdminSmtp({
+                      smtpHost: saSmtp.smtpHost,
+                      smtpPort: Number(saSmtp.smtpPort || 587),
+                      smtpUser: saSmtp.smtpUser,
+                      smtpPassword: saSmtp.smtpPassword,
+                      smtpFrom: saSmtp.smtpFrom
+                    });
+                    if (res.success) {
+                      triggerAlert('success', 'Super Admin SMTP settings saved!');
+                    } else {
+                      triggerAlert('error', res.message || 'Failed to save SMTP settings');
+                    }
+                  } catch (err: any) {
+                    triggerAlert('error', err.message || 'Failed to save SMTP settings');
+                  } finally {
+                    setSaSmtpSaving(false);
+                  }
+                }}
+                className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition disabled:opacity-50"
+              >
+                {saSmtpSaving ? 'Saving...' : 'Save SMTP Settings'}
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const res = await api.getSuperAdminSmtp();
+                    if (res.success && res.data) {
+                      setSaSmtp({
+                        smtpHost: res.data.smtpHost || '',
+                        smtpPort: String(res.data.smtpPort || 587),
+                        smtpUser: res.data.smtpUser || '',
+                        smtpPassword: res.data.smtpPassword || '',
+                        smtpFrom: res.data.smtpFrom || ''
+                      });
+                    }
+                  } catch {}
+                }}
+                className="px-4 py-2.5 bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 text-xs font-bold rounded-xl transition"
+              >
+                Reload
+              </button>
+            </div>
+          </div>
+        )}
+
         {activeTab === 'resources' && (
           <SuperAdminResourcesTab triggerAlert={triggerAlert} />
         )}

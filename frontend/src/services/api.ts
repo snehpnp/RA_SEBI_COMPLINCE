@@ -268,6 +268,17 @@ class ApiClient {
     return this.request('/super-admin/tenants');
   }
 
+  async getSuperAdminSmtp() {
+    return this.request('/super-admin/smtp');
+  }
+
+  async updateSuperAdminSmtp(payload: { smtpHost: string; smtpPort: number; smtpUser: string; smtpPassword?: string; smtpFrom?: string }) {
+    return this.request('/super-admin/smtp', {
+      method: 'PUT',
+      body: JSON.stringify(payload)
+    });
+  }
+
   // --- SAAS SUBSCRIPTION PLANS & PLATFORM BILLING ---
   async getPlatformPlans() {
     return this.request('/super-admin/platform-plans');

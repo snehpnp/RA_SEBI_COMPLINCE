@@ -685,6 +685,7 @@ export default function SubscriptionCenter({
   };
 
   useEffect(() => {
+    fetchGatewayStatus();
     if (typeof window !== 'undefined') {
       const urlParams = new URLSearchParams(window.location.search);
       const paymentStatus = urlParams.get('payment');
@@ -1289,6 +1290,23 @@ export default function SubscriptionCenter({
                                 onTriggerOnboarding();
                               }
                               return;
+                            }
+                            if (gatewayConfig) {
+                              const canPayOnline = Boolean(gatewayConfig.gateway?.enabled && gatewayConfig.gateway?.isConfigured);
+                              const canPayUpiQr = Boolean(gatewayConfig.upiQr?.enabled);
+                              if (!canPayOnline && !canPayUpiQr) {
+                                let price = plan.amount || plan.price;
+                                if (isExclusiveGst) price = price * 1.18;
+                                setContactAdminData({
+                                  adminContact: gatewayConfig?.adminContact || profile?.user?.tenant,
+                                  plan: plan,
+                                  finalPrice: Number(price).toFixed(2),
+                                  appliedCoupon: null,
+                                  customMessage: 'Online payment and Bank/QR are currently disabled. Please contact the administrator to purchase this plan.'
+                                });
+                                setShowContactAdminModal(true);
+                                return;
+                              }
                             }
                             setCheckoutPlan(plan);
                             setAppliedCoupon(null);

@@ -1,4 +1,5 @@
 import { getClientFyFeeSummary } from '../utils/feeCapHelper';
+import { checkPartTimeClientLimit } from '../utils/partTimeLimitHelper';
 import { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import path from 'path';
@@ -2038,6 +2039,15 @@ export const initiateRazorpayPayment = async (req: AuthenticatedRequest, res: Re
       });
     }
 
+    const limitCheck = await checkPartTimeClientLimit(tenantObj, client, dynamicDb);
+    if (!limitCheck.allowed) {
+      return res.status(400).json({
+        success: false,
+        code: 'PART_TIME_CLIENT_LIMIT_REACHED',
+        message: limitCheck.message
+      });
+    }
+
     const plan: any = await dynamicDb.Plan.findById(planId).lean();
     if (!plan) return res.status(404).json({ success: false, message: 'Plan not found' });
 
@@ -2264,6 +2274,15 @@ export const initiateCashfreePayment = async (req: AuthenticatedRequest, res: Re
         success: false,
         requiresKyc: true,
         message: 'KYC Verification is required before purchasing a plan. Please complete your KYC verification first.'
+      });
+    }
+
+    const limitCheck = await checkPartTimeClientLimit(tenantObj, client, dynamicDb);
+    if (!limitCheck.allowed) {
+      return res.status(400).json({
+        success: false,
+        code: 'PART_TIME_CLIENT_LIMIT_REACHED',
+        message: limitCheck.message
       });
     }
 
@@ -2554,6 +2573,15 @@ export const initiateCCAvenuePayment = async (req: AuthenticatedRequest, res: Re
         success: false,
         requiresKyc: true,
         message: 'KYC Verification is required before purchasing a plan. Please complete your KYC verification first.'
+      });
+    }
+
+    const limitCheck = await checkPartTimeClientLimit(tenantObj, client, dynamicDb);
+    if (!limitCheck.allowed) {
+      return res.status(400).json({
+        success: false,
+        code: 'PART_TIME_CLIENT_LIMIT_REACHED',
+        message: limitCheck.message
       });
     }
 
