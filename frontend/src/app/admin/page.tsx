@@ -6507,7 +6507,18 @@ function AdminDashboardContent() {
         </aside>
 
         {/* Main content */}
-        <main className="flex-1 h-dvh flex flex-col overflow-hidden w-full bg-slate-50 dark:bg-slate-950">
+        {user?.isImpersonated && (
+          <style>{`
+            .admin-readonly-scope input,
+            .admin-readonly-scope textarea,
+            .admin-readonly-scope select,
+            .admin-readonly-scope button[type="submit"] {
+              pointer-events: none !important;
+              opacity: 0.7 !important;
+            }
+          `}</style>
+        )}
+        <main className={`flex-1 h-dvh flex flex-col overflow-hidden w-full bg-slate-50 dark:bg-slate-950 ${user?.isImpersonated ? 'admin-readonly-scope' : ''}`}>
           {/* Top Header Bar with Theme, User & Logout */}
           <header className="h-20 border-b border-slate-200 dark:border-white/10 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md px-4 md:px-8 flex items-center justify-between shrink-0 z-30 transition-colors">
             <div className="flex items-center gap-3">

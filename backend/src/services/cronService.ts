@@ -27,9 +27,9 @@ export const evaluatePendingChecklistAudits = async () => {
       if (!tenant?.isLive) continue;
       if (tenant?.complianceCutoffDate && new Date(audit.dueDate) < new Date(tenant.complianceCutoffDate)) continue;
 
-      // Skip Part-time RA client limit rule for Full-Time RAs
+      // Skip Part-time RA specific rules for Full-Time RAs
       const reqText = (audit.requirement?.requirement || '').toLowerCase();
-      if (tenant?.raType !== 'PART_TIME' && (audit.requirement?.serialNo === 13 || reqText.includes('part-time ra client limit'))) {
+      if (tenant?.raType !== 'PART_TIME' && (audit.requirement?.serialNo === 13 || reqText.includes('part-time ra'))) {
         continue;
       }
 

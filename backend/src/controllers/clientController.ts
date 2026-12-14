@@ -1145,6 +1145,14 @@ export const submitManualPayment = async (req: AuthenticatedRequest, res: Respon
     if (!client) return res.status(404).json({ success: false, message: 'Client not found' });
     const tenantId = req.user!.tenantId!;
     const tenantObj: any = await dynamicDb.Tenant.findById(tenantId).lean();
+    const limitCheck = await checkPartTimeClientLimit(tenantObj, client, dynamicDb);
+    if (!limitCheck.allowed) {
+      return res.status(400).json({
+        success: false,
+        code: 'PART_TIME_CLIENT_LIMIT_REACHED',
+        message: limitCheck.message
+      });
+    }
     const profile = await dynamicDb.ClientProfile.findOne({ clientId: client._id || client.id }).lean();
 
     const kycRequired = tenantObj?.kycFirst !== false;
@@ -1284,6 +1292,17 @@ export const verifyManualPayment = async (req: AuthenticatedRequest, res: Respon
     const planBasePrice = Number(plan?.amount || plan?.price || payment.amount || 0);
 
     const tenantDoc: any = await dynamicDb.Tenant.findById(tenantId).lean();
+    if (status === 'SUCCESS' || status === 'APPROVED') {
+      const paymentClient = payment.clientId ? await dynamicDb.Client.findById(payment.clientId).lean() : null;
+      const limitCheck = await checkPartTimeClientLimit(tenantDoc, paymentClient, dynamicDb);
+      if (!limitCheck.allowed) {
+        return res.status(400).json({
+          success: false,
+          code: 'PART_TIME_CLIENT_LIMIT_REACHED',
+          message: limitCheck.message
+        });
+      }
+    }
     const tenantGstStr = (tenantDoc?.gst || tenantDoc?.gstNumber || tenantDoc?.gstin || '').trim();
     const isTenantGst = tenantDoc?.gstEnabled !== false && tenantGstStr.length >= 15;
     const resolvedGstEnabled = payment.gstEnabled !== undefined && payment.gstEnabled !== null

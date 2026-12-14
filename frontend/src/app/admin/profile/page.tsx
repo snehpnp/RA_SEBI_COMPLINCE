@@ -9,6 +9,14 @@ import { formatPan } from '../../../utils/formatters';
 export default function AdminProfilePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [isImpersonated, setIsImpersonated] = useState(false);
+
+  useEffect(() => {
+    try {
+      const u = localStorage.getItem('user');
+      if (u && JSON.parse(u)?.isImpersonated) setIsImpersonated(true);
+    } catch {}
+  }, []);
   const [formData, setFormData] = useState({
     firstName: '',
     lastName: '',
@@ -87,6 +95,12 @@ export default function AdminProfilePage() {
       <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 p-6 mb-6">
         <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-6">Information</h2>
         <form onSubmit={handleUpdate} className="space-y-6">
+          {isImpersonated && (
+            <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/40 text-amber-700 dark:text-amber-300 text-xs font-semibold">
+              Read-Only Mode: Super Admin impersonation me profile edit disabled hai.
+            </div>
+          )}
+          <fieldset disabled={isImpersonated} className="space-y-6 disabled:opacity-75">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             
             <h3 className="col-span-full text-lg font-medium text-gray-800 dark:text-gray-200 border-b border-gray-200 dark:border-gray-700 pb-2">Personal Details</h3>
@@ -187,12 +201,15 @@ export default function AdminProfilePage() {
 
           </div>
           
-          <div className="flex justify-end pt-4">
-            <button type="submit" disabled={saving} className="inline-flex items-center px-4 py-2 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50">
-              {saving ? <Loader2 className="h-5 w-5 animate-spin mr-2" /> : null}
-              Save Changes
-            </button>
-          </div>
+          {!isImpersonated && (
+            <div className="flex justify-end pt-4">
+              <button type="submit" disabled={saving} className="inline-flex items-center px-4 py-2 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50">
+                {saving ? <Loader2 className="h-5 w-5 animate-spin mr-2" /> : null}
+                Save Changes
+              </button>
+            </div>
+          )}
+          </fieldset>
         </form>
       </div>
 
