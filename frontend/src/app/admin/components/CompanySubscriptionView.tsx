@@ -36,12 +36,14 @@ export const CompanySubscriptionView: React.FC = () => {
   const [showBankQrModal, setShowBankQrModal] = useState(false);
   const [processingGateway, setProcessingGateway] = useState(false);
   const [submittingOffline, setSubmittingOffline] = useState(false);
+  const [uploadingProof, setUploadingProof] = useState(false);
   const [requestingPlanId, setRequestingPlanId] = useState<string | null>(null);
   const [offlineForm, setOfflineForm] = useState({
     paymentMode: 'QR_UPI' as 'QR_UPI' | 'BANK_TRANSFER',
     offlineTransactionRef: '',
     offlinePaymentDate: new Date().toISOString().split('T')[0],
-    remarks: ''
+    remarks: '',
+    offlineProofUrl: ''
   });
 
   useEffect(() => {
@@ -54,6 +56,11 @@ export const CompanySubscriptionView: React.FC = () => {
       const res = await api.getPlatformPaymentOptions();
       if (res.success) {
         setPaymentOptions(res.data);
+        if (res.data && !res.data.enableQrPayment && res.data.enableBankTransfer) {
+          setOfflineForm(prev => ({ ...prev, paymentMode: 'BANK_TRANSFER' }));
+        } else {
+          setOfflineForm(prev => ({ ...prev, paymentMode: 'QR_UPI' }));
+        }
       }
     } catch (e) {
       console.error('Failed to load platform payment options', e);
@@ -170,6 +177,25 @@ export const CompanySubscriptionView: React.FC = () => {
     }
   };
 
+  const handleUploadProof = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingProof(true);
+    try {
+      const res = await api.uploadTenantPaymentProof(file);
+      if (res.success && res.data?.url) {
+        setOfflineForm(prev => ({ ...prev, offlineProofUrl: res.data.url }));
+        toast.success('Payment screenshot uploaded!');
+      } else {
+        toast.error(res.message || 'Failed to upload screenshot.');
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to upload screenshot.');
+    } finally {
+      setUploadingProof(false);
+    }
+  };
+
   const handleSubmitOfflinePayment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!offlineForm.offlineTransactionRef.trim()) {
@@ -183,7 +209,8 @@ export const CompanySubscriptionView: React.FC = () => {
         paymentMode: offlineForm.paymentMode,
         offlineTransactionRef: offlineForm.offlineTransactionRef.trim(),
         offlinePaymentDate: offlineForm.offlinePaymentDate,
-        remarks: offlineForm.remarks
+        remarks: offlineForm.remarks,
+        offlineProofUrl: offlineForm.offlineProofUrl || undefined
       });
 
       if (res.success) {
@@ -195,7 +222,8 @@ export const CompanySubscriptionView: React.FC = () => {
           paymentMode: 'QR_UPI',
           offlineTransactionRef: '',
           offlinePaymentDate: new Date().toISOString().split('T')[0],
-          remarks: ''
+          remarks: '',
+          offlineProofUrl: ''
         });
         fetchSubscription();
       } else {
@@ -571,6 +599,13 @@ export const CompanySubscriptionView: React.FC = () => {
                             </button>
                             <button
                               onClick={() => {
+                                const hasPendingOffline =
+                                  subscription?.status === 'PENDING_APPROVAL' ||
+                                  (data?.requests || []).some((r: any) => r.status === 'PENDING_APPROVAL' || r.status === 'PENDING');
+                                if (hasPendingOffline) {
+                                  toast.error('You already have a pending QR/Bank request awaiting SuperAdmin approval. Please wait for approval/rejection or pay via Online Gateway.');
+                                  return;
+                                }
                                 setSelectedPlanForPayment(p);
                                 setShowBankQrModal(true);
                               }}
@@ -600,6 +635,13 @@ export const CompanySubscriptionView: React.FC = () => {
                         return (
                           <button
                             onClick={() => {
+                              const hasPendingOffline =
+                                subscription?.status === 'PENDING_APPROVAL' ||
+                                (data?.requests || []).some((r: any) => r.status === 'PENDING_APPROVAL' || r.status === 'PENDING');
+                              if (hasPendingOffline) {
+                                toast.error('You already have a pending QR/Bank request awaiting SuperAdmin approval. Please wait for approval/rejection.');
+                                return;
+                              }
                               setSelectedPlanForPayment(p);
                               setShowBankQrModal(true);
                             }}
@@ -673,84 +715,95 @@ export const CompanySubscriptionView: React.FC = () => {
 
             <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6 overflow-y-auto flex-1 custom-scrollbar text-xs">
               {/* Left Column: QR Code & Bank Account details */}
+              {(() => {
+                const bankDetails = paymentOptions?.bankDetails;
+                const rawQrUrl = bankDetails?.qrCodeUrl || '';
+                const resolvedQrUrl = rawQrUrl.startsWith('/')
+                  ? `${(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000').replace(/\/api\/?$/, '')}${rawQrUrl}`
+                  : rawQrUrl;
+
+                return (
               <div className="space-y-4">
                 {/* UPI QR Display */}
+                {offlineForm.paymentMode === 'QR_UPI' && (
                 <div className="p-4 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-white/10 rounded-xl text-center space-y-2">
                   <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
                     Scan UPI QR to Pay
                   </span>
                   <div className="flex justify-center">
-                    {paymentOptions?.qrCodeUrl ? (
+                    {resolvedQrUrl ? (
                       <img
-                        src={paymentOptions.qrCodeUrl}
+                        src={resolvedQrUrl}
                         alt="UPI QR Code"
-                        className="w-36 h-36 object-contain rounded-lg border border-slate-200 dark:border-white/10 bg-white p-1"
+                        className="w-full max-w-[260px] h-auto max-h-72 object-contain rounded-xl border border-slate-200 dark:border-white/10 bg-white p-2"
                       />
-                    ) : paymentOptions?.upiId ? (
+                    ) : bankDetails?.upiId ? (
                       <img
-                        src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(
-                          `upi://pay?pa=${paymentOptions.upiId}&pn=${encodeURIComponent(
-                            paymentOptions.upiPayeeName || 'Platform'
+                        src={`https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(
+                          `upi://pay?pa=${bankDetails.upiId}&pn=${encodeURIComponent(
+                            bankDetails.upiPayeeName || 'Platform'
                           )}&am=${selectedPlanForPayment.price}&cu=INR`
                         )}`}
                         alt="UPI QR Code"
-                        className="w-36 h-36 object-contain rounded-lg border border-slate-200 dark:border-white/10 bg-white p-1"
+                        className="w-full max-w-[260px] h-auto max-h-72 object-contain rounded-xl border border-slate-200 dark:border-white/10 bg-white p-2"
                       />
                     ) : (
-                      <div className="w-36 h-36 flex items-center justify-center bg-slate-100 dark:bg-white/5 rounded-lg text-slate-400">
-                        <QrCode className="w-12 h-12" />
+                      <div className="w-60 h-60 flex items-center justify-center bg-slate-100 dark:bg-white/5 rounded-xl text-slate-400">
+                        <QrCode className="w-16 h-16" />
                       </div>
                     )}
                   </div>
 
-                  {paymentOptions?.upiId && (
+                  {bankDetails?.upiId && (
                     <div className="pt-1">
                       <div className="text-[11px] font-mono font-bold text-slate-900 dark:text-white flex items-center justify-center gap-1.5">
-                        <span>{paymentOptions.upiId}</span>
+                        <span>{bankDetails.upiId}</span>
                         <button
                           type="button"
-                          onClick={() => handleCopy(paymentOptions.upiId, 'UPI ID')}
+                          onClick={() => handleCopy(bankDetails.upiId, 'UPI ID')}
                           className="p-1 text-slate-400 hover:text-primary-600"
                           title="Copy UPI ID"
                         >
                           <Copy className="w-3.5 h-3.5" />
                         </button>
                       </div>
-                      {paymentOptions.upiPayeeName && (
-                        <p className="text-[10px] text-slate-500">Payee: {paymentOptions.upiPayeeName}</p>
+                      {bankDetails.upiPayeeName && (
+                        <p className="text-[10px] text-slate-500">Payee: {bankDetails.upiPayeeName}</p>
                       )}
                     </div>
                   )}
                 </div>
+                )}
 
                 {/* Bank Account Details */}
+                {offlineForm.paymentMode === 'BANK_TRANSFER' && (
                 <div className="p-4 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-white/10 rounded-xl space-y-2 text-[11px]">
                   <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 block">
                     Direct Bank Transfer (NEFT/IMPS/RTGS)
                   </span>
 
-                  {paymentOptions?.bankName && (
+                  {bankDetails?.bankName && (
                     <div className="flex justify-between items-center py-0.5 border-b border-slate-200/60 dark:border-white/5">
                       <span className="text-slate-500">Bank Name</span>
-                      <span className="font-bold text-slate-900 dark:text-white">{paymentOptions.bankName}</span>
+                      <span className="font-bold text-slate-900 dark:text-white">{bankDetails.bankName}</span>
                     </div>
                   )}
 
-                  {paymentOptions?.bankAccountName && (
+                  {bankDetails?.accountHolderName && (
                     <div className="flex justify-between items-center py-0.5 border-b border-slate-200/60 dark:border-white/5">
                       <span className="text-slate-500">Account Name</span>
-                      <span className="font-bold text-slate-900 dark:text-white">{paymentOptions.bankAccountName}</span>
+                      <span className="font-bold text-slate-900 dark:text-white">{bankDetails.accountHolderName}</span>
                     </div>
                   )}
 
-                  {paymentOptions?.bankAccountNumber && (
+                  {bankDetails?.accountNumber && (
                     <div className="flex justify-between items-center py-0.5 border-b border-slate-200/60 dark:border-white/5">
                       <span className="text-slate-500">Account Number</span>
                       <div className="flex items-center gap-1.5 font-mono font-bold text-slate-900 dark:text-white">
-                        <span>{paymentOptions.bankAccountNumber}</span>
+                        <span>{bankDetails.accountNumber}</span>
                         <button
                           type="button"
-                          onClick={() => handleCopy(paymentOptions.bankAccountNumber, 'Account Number')}
+                          onClick={() => handleCopy(bankDetails.accountNumber, 'Account Number')}
                           className="text-slate-400 hover:text-primary-600"
                           title="Copy Account Number"
                         >
@@ -760,14 +813,14 @@ export const CompanySubscriptionView: React.FC = () => {
                     </div>
                   )}
 
-                  {paymentOptions?.bankIfsc && (
+                  {bankDetails?.ifscCode && (
                     <div className="flex justify-between items-center py-0.5">
                       <span className="text-slate-500">IFSC Code</span>
                       <div className="flex items-center gap-1.5 font-mono font-bold text-slate-900 dark:text-white">
-                        <span>{paymentOptions.bankIfsc}</span>
+                        <span>{bankDetails.ifscCode}</span>
                         <button
                           type="button"
-                          onClick={() => handleCopy(paymentOptions.bankIfsc, 'IFSC Code')}
+                          onClick={() => handleCopy(bankDetails.ifscCode, 'IFSC Code')}
                           className="text-slate-400 hover:text-primary-600"
                           title="Copy IFSC"
                         >
@@ -777,7 +830,10 @@ export const CompanySubscriptionView: React.FC = () => {
                     </div>
                   )}
                 </div>
+                )}
               </div>
+                );
+              })()}
 
               {/* Right Column: Submit Payment Reference Form */}
               <form onSubmit={handleSubmitOfflinePayment} className="space-y-4 flex flex-col justify-between">
@@ -794,28 +850,32 @@ export const CompanySubscriptionView: React.FC = () => {
                       Payment Mode *
                     </label>
                     <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setOfflineForm({ ...offlineForm, paymentMode: 'QR_UPI' })}
-                        className={`py-2 px-3 rounded-xl border text-center font-bold text-xs transition ${
-                          offlineForm.paymentMode === 'QR_UPI'
-                            ? 'bg-primary-600 text-white border-primary-600'
-                            : 'border-slate-300 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-50'
-                        }`}
-                      >
-                        UPI QR / App
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setOfflineForm({ ...offlineForm, paymentMode: 'BANK_TRANSFER' })}
-                        className={`py-2 px-3 rounded-xl border text-center font-bold text-xs transition ${
-                          offlineForm.paymentMode === 'BANK_TRANSFER'
-                            ? 'bg-primary-600 text-white border-primary-600'
-                            : 'border-slate-300 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-50'
-                        }`}
-                      >
-                        Bank Transfer
-                      </button>
+                      {paymentOptions?.enableQrPayment && (
+                        <button
+                          type="button"
+                          onClick={() => setOfflineForm({ ...offlineForm, paymentMode: 'QR_UPI' })}
+                          className={`py-2 px-3 rounded-xl border text-center font-bold text-xs transition ${
+                            offlineForm.paymentMode === 'QR_UPI'
+                              ? 'bg-primary-600 text-white border-primary-600'
+                              : 'border-slate-300 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-50'
+                          }`}
+                        >
+                          UPI QR / App
+                        </button>
+                      )}
+                      {paymentOptions?.enableBankTransfer && (
+                        <button
+                          type="button"
+                          onClick={() => setOfflineForm({ ...offlineForm, paymentMode: 'BANK_TRANSFER' })}
+                          className={`py-2 px-3 rounded-xl border text-center font-bold text-xs transition ${
+                            offlineForm.paymentMode === 'BANK_TRANSFER'
+                              ? 'bg-primary-600 text-white border-primary-600'
+                              : 'border-slate-300 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-50'
+                          }`}
+                        >
+                          Bank Transfer
+                        </button>
+                      )}
                     </div>
                   </div>
 
@@ -857,6 +917,37 @@ export const CompanySubscriptionView: React.FC = () => {
                       onChange={e => setOfflineForm({ ...offlineForm, remarks: e.target.value })}
                       className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-white/10 rounded-xl text-xs"
                     />
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      Payment Screenshot (Optional)
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <label className="flex-1 cursor-pointer px-3 py-2 bg-slate-50 dark:bg-slate-800/80 border border-dashed border-slate-300 dark:border-white/20 rounded-xl text-xs text-slate-600 dark:text-slate-300 hover:border-primary-500 transition text-center">
+                        {uploadingProof
+                          ? 'Uploading...'
+                          : offlineForm.offlineProofUrl
+                          ? 'Screenshot Uploaded ✓ (Change)'
+                          : 'Upload Payment Screenshot (JPG/PNG)'}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleUploadProof}
+                          disabled={uploadingProof}
+                          className="hidden"
+                        />
+                      </label>
+                      {offlineForm.offlineProofUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setOfflineForm(prev => ({ ...prev, offlineProofUrl: '' }))}
+                          className="px-2.5 py-2 text-[11px] font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-xl"
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
 

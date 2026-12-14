@@ -334,18 +334,22 @@ export const PlatformPlansTab: React.FC<Props> = ({ companies }) => {
   const handleSaveBankQrConfig = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (billingConfig?.enableBankQrPayment) {
-      const hasBank = Boolean(billingConfig?.bankAccountNumber?.trim() && billingConfig?.bankIfsc?.trim());
+    const qrOn = billingConfig?.enableQrPayment ?? billingConfig?.enableBankQrPayment ?? false;
+    const bankOn = billingConfig?.enableBankTransfer ?? billingConfig?.enableBankQrPayment ?? false;
+
+    if (qrOn) {
       const hasUpi = Boolean(billingConfig?.upiId?.trim());
       const hasQr = Boolean(billingConfig?.qrCodeUrl?.trim());
-
-      if (!hasBank && !hasUpi && !hasQr) {
-        toast.error('Validation Error: Please fill in Bank details, UPI ID, or upload a QR code before enabling Bank/QR payment.');
+      if (!hasUpi && !hasQr) {
+        toast.error('Validation Error: Please fill in UPI ID or upload a QR code before enabling UPI QR payment.');
         return;
       }
+    }
 
-      if (billingConfig?.bankAccountNumber?.trim() && !billingConfig?.bankIfsc?.trim()) {
-        toast.error('Validation Error: IFSC code is required when Bank Account Number is provided.');
+    if (bankOn) {
+      const hasBank = Boolean((billingConfig?.bankAccountNumber?.trim() || billingConfig?.bankAccountNo?.trim()) && billingConfig?.bankIfsc?.trim());
+      if (!hasBank) {
+        toast.error('Validation Error: Please fill in Bank Account Number and IFSC code before enabling Bank Transfer.');
         return;
       }
     }
@@ -986,18 +990,49 @@ export const PlatformPlansTab: React.FC<Props> = ({ companies }) => {
                 </p>
               </div>
 
-              <label className="relative inline-flex items-center cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={billingConfig.enableBankQrPayment || false}
-                  onChange={e => setBillingConfig({ ...billingConfig, enableBankQrPayment: e.target.checked })}
-                  className="sr-only peer"
-                />
-                <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
-                <span className="ml-3 text-xs font-bold text-slate-900 dark:text-white">
-                  {billingConfig.enableBankQrPayment ? 'Bank/QR Enabled' : 'Bank/QR Disabled'}
-                </span>
-              </label>
+              <div className="flex flex-wrap items-center gap-4">
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={billingConfig.enableQrPayment ?? billingConfig.enableBankQrPayment ?? false}
+                    onChange={e => {
+                      const nextQr = e.target.checked;
+                      const currentBank = billingConfig.enableBankTransfer ?? billingConfig.enableBankQrPayment ?? false;
+                      setBillingConfig({
+                        ...billingConfig,
+                        enableQrPayment: nextQr,
+                        enableBankQrPayment: nextQr || currentBank
+                      });
+                    }}
+                    className="sr-only peer"
+                  />
+                  <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                  <span className="ml-2.5 text-xs font-bold text-slate-900 dark:text-white">
+                    {(billingConfig.enableQrPayment ?? billingConfig.enableBankQrPayment) ? 'UPI QR Enabled' : 'UPI QR Disabled'}
+                  </span>
+                </label>
+
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={billingConfig.enableBankTransfer ?? billingConfig.enableBankQrPayment ?? false}
+                    onChange={e => {
+                      const nextBank = e.target.checked;
+                      const currentQr = billingConfig.enableQrPayment ?? billingConfig.enableBankQrPayment ?? false;
+                      setBillingConfig({
+                        ...billingConfig,
+                        enableBankTransfer: nextBank,
+                        enableBankQrPayment: currentQr || nextBank
+                      });
+                    }}
+                    className="sr-only peer"
+                  />
+                  <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                  <span className="ml-2.5 text-xs font-bold text-slate-900 dark:text-white">
+                    {(billingConfig.enableBankTransfer ?? billingConfig.enableBankQrPayment) ? 'Bank Transfer Enabled' : 'Bank Transfer Disabled'}
+                  </span>
+                </label>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">

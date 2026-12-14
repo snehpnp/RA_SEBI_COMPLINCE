@@ -26,6 +26,7 @@ import {
   initiateTenantPlatformGatewayOrder,
   verifyTenantPlatformGatewayPayment,
   submitTenantPlatformOfflinePayment,
+  uploadTenantPaymentProof,
   uploadPlatformQrCode,
   submitTenantPlanUpgradeRequest,
   getSuperAdminPlanRequests,
@@ -566,6 +567,7 @@ router.get('/tenant-subscription/payment-options', authenticateJWT, requireRoles
 router.post('/tenant-subscription/gateway/order', authenticateJWT, requireRoles(['ADMIN']), initiateTenantPlatformGatewayOrder);
 router.post('/tenant-subscription/gateway/verify', authenticateJWT, requireRoles(['ADMIN']), verifyTenantPlatformGatewayPayment);
 router.post('/tenant-subscription/offline-payment', authenticateJWT, requireRoles(['ADMIN']), submitTenantPlatformOfflinePayment);
+router.post('/tenant-subscription/upload-proof', authenticateJWT, requireRoles(['ADMIN']), upload.single('proof'), uploadTenantPaymentProof);
 
 // Custom Pages (Admin & Read-only for Staff/CO/PO)
 router.get('/admin/pages', authenticateJWT, getAdminPages);

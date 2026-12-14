@@ -24,6 +24,8 @@ export interface IPlatformBillingConfig extends Document {
   upiPayeeName?: string;
   qrCodeUrl?: string;
   enableBankQrPayment: boolean;
+  enableQrPayment: boolean;
+  enableBankTransfer: boolean;
   enableGatewayPayment: boolean;
   gatewayProvider: 'RAZORPAY' | 'CASHFREE';
   razorpayKeyId?: string;
@@ -56,6 +58,8 @@ export const PlatformBillingConfigSchema = new Schema<IPlatformBillingConfig>(
     upiPayeeName: { type: String, default: '' },
     qrCodeUrl: { type: String, default: '' },
     enableBankQrPayment: { type: Boolean, default: false },
+    enableQrPayment: { type: Boolean, default: false },
+    enableBankTransfer: { type: Boolean, default: false },
     enableGatewayPayment: { type: Boolean, default: false },
     gatewayProvider: { type: String, enum: ['RAZORPAY', 'CASHFREE'], default: 'RAZORPAY' },
     razorpayKeyId: { type: String, default: '' },

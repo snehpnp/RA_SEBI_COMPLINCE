@@ -416,6 +416,15 @@ class ApiClient {
     });
   }
 
+  async uploadTenantPaymentProof(file: File) {
+    const formData = new FormData();
+    formData.append('proof', file);
+    return this.request('/tenant-subscription/upload-proof', {
+      method: 'POST',
+      body: formData
+    });
+  }
+
   async submitTenantPlatformOfflinePayment(payload: {
     planId: string;
     paymentMode?: 'QR_UPI' | 'BANK_TRANSFER';

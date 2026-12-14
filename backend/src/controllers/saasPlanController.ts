@@ -219,9 +219,35 @@ export const updatePlatformBillingConfig = async (req: AuthenticatedRequest, res
       }
     }
 
-    // Strict validation when enabling Bank/QR
-    if (configData.enableBankQrPayment === true) {
-      const hasBank = Boolean(configData.bankAccountNumber?.trim() && configData.bankIfsc?.trim());
+    // Strict validation when enabling QR or Bank Transfer separately
+    if (configData.enableQrPayment === true) {
+      const hasUpi = Boolean(configData.upiId?.trim());
+      const hasQr = Boolean(configData.qrCodeUrl?.trim());
+      if (!hasUpi && !hasQr) {
+        return res.status(400).json({
+          success: false,
+          message: 'Please provide UPI VPA ID or upload a QR code before enabling UPI QR payment.'
+        });
+      }
+    }
+
+    if (configData.enableBankTransfer === true) {
+      const hasBank = Boolean((configData.bankAccountNo?.trim() || configData.bankAccountNumber?.trim()) && configData.bankIfsc?.trim());
+      if (!hasBank) {
+        return res.status(400).json({
+          success: false,
+          message: 'Please provide Bank Account Number and IFSC Code before enabling Bank Transfer.'
+        });
+      }
+    }
+
+    if (typeof configData.enableQrPayment === 'boolean' || typeof configData.enableBankTransfer === 'boolean') {
+      configData.enableBankQrPayment = Boolean(configData.enableQrPayment || configData.enableBankTransfer);
+    }
+
+    // Strict validation when enabling Bank/QR (legacy combined toggle)
+    if (configData.enableBankQrPayment === true && typeof configData.enableQrPayment !== 'boolean' && typeof configData.enableBankTransfer !== 'boolean') {
+      const hasBank = Boolean((configData.bankAccountNo?.trim() || configData.bankAccountNumber?.trim()) && configData.bankIfsc?.trim());
       const hasUpi = Boolean(configData.upiId?.trim());
       const hasQr = Boolean(configData.qrCodeUrl?.trim());
 
@@ -783,6 +809,8 @@ export const getPlatformPaymentOptions = async (req: AuthenticatedRequest, res: 
         data: {
           enableGatewayPayment: false,
           enableBankQrPayment: false,
+          enableQrPayment: false,
+          enableBankTransfer: false,
           gatewayProvider: 'RAZORPAY',
           razorpayKeyId: '',
           bankDetails: null
@@ -791,13 +819,19 @@ export const getPlatformPaymentOptions = async (req: AuthenticatedRequest, res: 
     }
 
     const hasValidGateway = Boolean(config.enableGatewayPayment && config.razorpayKeyId && config.razorpayKeySecret);
-    const hasValidBankQr = Boolean(config.enableBankQrPayment && (config.bankAccountNo || config.upiId || config.qrCodeUrl));
+    const qrEnabled = typeof config.enableQrPayment === 'boolean' ? config.enableQrPayment : config.enableBankQrPayment;
+    const bankEnabled = typeof config.enableBankTransfer === 'boolean' ? config.enableBankTransfer : config.enableBankQrPayment;
+    const hasValidQr = Boolean(qrEnabled && (config.upiId || config.qrCodeUrl));
+    const hasValidBank = Boolean(bankEnabled && config.bankAccountNo);
+    const hasValidBankQr = hasValidQr || hasValidBank;
 
     return res.status(200).json({
       success: true,
       data: {
         enableGatewayPayment: hasValidGateway,
         enableBankQrPayment: hasValidBankQr,
+        enableQrPayment: hasValidQr,
+        enableBankTransfer: hasValidBank,
         gatewayProvider: config.gatewayProvider || 'RAZORPAY',
         razorpayKeyId: hasValidGateway ? config.razorpayKeyId : '',
         bankDetails: hasValidBankQr ? {
@@ -837,6 +871,18 @@ export const initiateTenantPlatformGatewayOrder = async (req: AuthenticatedReque
     }
 
     const company: any = await AllCompany.findById(tenantId) || await dynamicDb.Tenant.findById(tenantId);
+    const resolvedTenantId = company?._id || tenantId;
+
+    const existingPending = await TenantSubscription.findOne({
+      tenantId: resolvedTenantId,
+      status: 'PENDING_APPROVAL'
+    }).lean();
+    if (existingPending) {
+      return res.status(400).json({
+        success: false,
+        message: 'You already have a pending upgrade request awaiting SuperAdmin approval. Please wait until it is approved or rejected before submitting a new request.'
+      });
+    }
     const price = Number(plan.price || 0);
     let baseAmount = price;
     let gstAmount = 0;
@@ -935,6 +981,18 @@ export const verifyTenantPlatformGatewayPayment = async (req: AuthenticatedReque
     if (!plan) return res.status(404).json({ success: false, message: 'Platform plan not found.' });
 
     const company: any = await AllCompany.findById(tenantId) || await dynamicDb.Tenant.findById(tenantId);
+    const resolvedTenantId = company?._id || tenantId;
+
+    const existingPending = await TenantSubscription.findOne({
+      tenantId: resolvedTenantId,
+      status: 'PENDING_APPROVAL'
+    }).lean();
+    if (existingPending) {
+      return res.status(400).json({
+        success: false,
+        message: 'You already have a pending upgrade request awaiting SuperAdmin approval. Please wait until it is approved or rejected before submitting a new request.'
+      });
+    }
     const platformState = (billingConfig.state || 'DELHI').trim().toUpperCase();
     const companyState = (company?.state || '').trim().toUpperCase();
     const isStateAvailable = Boolean(companyState && companyState !== 'N/A');
@@ -1060,6 +1118,22 @@ export const verifyTenantPlatformGatewayPayment = async (req: AuthenticatedReque
 /**
  * 15. SUBMIT TENANT PLATFORM OFFLINE PAYMENT (BANK TRANSFER / UPI QR)
  */
+export const uploadTenantPaymentProof = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ success: false, message: 'No payment screenshot file uploaded.' });
+    }
+    const relativeUrl = `/uploads/${req.file.path.replace(/\\/g, '/').split('/uploads/')[1] || req.file.filename}`;
+    return res.status(200).json({
+      success: true,
+      message: 'Payment screenshot uploaded successfully.',
+      data: { url: relativeUrl }
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 export const submitTenantPlatformOfflinePayment = async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { planId, offlineTransactionRef, offlinePaymentDate, remarks, offlineProofUrl } = req.body;
@@ -1074,6 +1148,18 @@ export const submitTenantPlatformOfflinePayment = async (req: AuthenticatedReque
     if (!plan) return res.status(404).json({ success: false, message: 'Platform plan not found.' });
 
     const company: any = await AllCompany.findById(tenantId) || await dynamicDb.Tenant.findById(tenantId);
+    const resolvedTenantId = company?._id || tenantId;
+
+    const existingPending = await TenantSubscription.findOne({
+      tenantId: resolvedTenantId,
+      status: 'PENDING_APPROVAL'
+    }).lean();
+    if (existingPending) {
+      return res.status(400).json({
+        success: false,
+        message: 'You already have a pending upgrade request awaiting SuperAdmin approval. Please wait until it is approved or rejected before submitting a new request.'
+      });
+    }
     const billingConfig: any = await PlatformBillingConfig.findOne().lean();
 
     const price = Number(plan.price || 0);
