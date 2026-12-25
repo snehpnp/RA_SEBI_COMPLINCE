@@ -1,6 +1,7 @@
 import cron from 'node-cron';
 import nodemailer from 'nodemailer';
 import { ComplianceAudit, ComplianceAlert, Penalty, centralModels } from '../config/db';
+import { autoSyncPendingSmsDlr } from '../controllers/deliveryReportController';
 
 export const evaluatePendingChecklistAudits = async () => {
   console.log(`⏱️ [CHECKLIST CRON - ${new Date().toLocaleTimeString()}] Checking pending checklist tasks & audit deadlines...`);
@@ -242,6 +243,8 @@ export const initCronJobs = () => {
   cron.schedule('0 * * * *', evaluatePendingChecklistAudits);
   // Check company platform plan expiries daily at 9:00 AM
   cron.schedule('0 9 * * *', evaluateTenantSubscriptionExpiries);
+  // Auto-sync pending SMS delivery reports every 5 minutes
+  cron.schedule('*/5 * * * *', autoSyncPendingSmsDlr);
 
   // Evaluate once on startup after 3 seconds
   setTimeout(() => {

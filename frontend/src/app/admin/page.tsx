@@ -6124,9 +6124,11 @@ function AdminDashboardContent() {
                   </button>
                 )}
                 {(!isStaff || hasPermission('DELETE_CLIENTS')) && (
+                  <>
                   <button onClick={() => handleDeleteClient(row.id)} title="Delete Client" className="p-1.5 rounded-lg border border-rose-500/10 bg-rose-500/5 hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:text-rose-300 transition inline-flex items-center">
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
+                  </>
                 )}
                 {(!isStaff || hasPermission('EDIT_CLIENTS')) && (
                   <button onClick={() => handleToggleClientStatus(row.id, row.user?.status, row.name)} className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wide transition ${row.user?.status === 'ACTIVE' ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 hover:bg-rose-500/20' : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20'}`}>
@@ -14658,18 +14660,34 @@ function AdminDashboardContent() {
                                           cell: (sub: any) => {
                                             const isCancelled = sub.status === 'CANCELLED';
                                             if (isCancelled) {
-                                              return <span className="text-[10px] text-slate-400 italic">Cancelled</span>;
+                                              return (
+                                                <div className="flex flex-col items-end gap-0.5">
+                                                  <span className="text-[10px] text-slate-400 italic">Cancelled</span>
+                                                  {(sub.cancelledAt || sub.updatedAt) && (
+                                                    <span className="text-[9px] text-slate-500">
+                                                      Action: {new Date(sub.cancelledAt || sub.updatedAt).toLocaleDateString('en-IN')}
+                                                    </span>
+                                                  )}
+                                                </div>
+                                              );
                                             }
 
                                             const isScheduled = Boolean(sub.cancellationEffectiveDate && new Date(sub.cancellationEffectiveDate) > new Date());
                                             if (isScheduled) {
                                               return (
-                                                <span
-                                                  className="px-2 py-0.5 rounded text-[9px] font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20"
-                                                  title={`Cancellation scheduled for ${new Date(sub.cancellationEffectiveDate).toLocaleDateString('en-IN')}`}
-                                                >
-                                                  Terminates {new Date(sub.cancellationEffectiveDate).toLocaleDateString('en-IN')}
-                                                </span>
+                                                <div className="flex flex-col items-end gap-0.5">
+                                                  <span
+                                                    className="px-2 py-0.5 rounded text-[9px] font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20"
+                                                    title={`Cancellation scheduled for ${new Date(sub.cancellationEffectiveDate).toLocaleDateString('en-IN')}`}
+                                                  >
+                                                    Terminates {new Date(sub.cancellationEffectiveDate).toLocaleDateString('en-IN')}
+                                                  </span>
+                                                  {(sub.cancelledAt || sub.updatedAt) && (
+                                                    <span className="text-[9px] text-slate-500">
+                                                      Action: {new Date(sub.cancelledAt || sub.updatedAt).toLocaleDateString('en-IN')}
+                                                    </span>
+                                                  )}
+                                                </div>
                                               );
                                             }
 

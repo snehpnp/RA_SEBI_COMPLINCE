@@ -86,16 +86,10 @@ export async function executeSmartDownload({
   // Check if file is oversized for email attachment
   if (fileSizeMb > maxEmailSizeMb) {
     if (isAdmin) {
-      if (onAdminFallbackPrompt) {
-        onAdminFallbackPrompt(fileSizeMb, downloadToBrowser);
-      } else {
-        const confirmDownload = window.confirm(
-          `Document file size is large (${fileSizeMb} MB) and exceeds the email limit (${maxEmailSizeMb} MB). Do you want to download directly to your system instead?`
-        );
-        if (confirmDownload) {
-          downloadToBrowser();
-        }
-      }
+      window.alert(
+        `Document file size (${fileSizeMb} MB) exceeds the ${maxEmailSizeMb} MB limit. Download is blocked.`
+      );
+      return;
     } else {
       // Staff member: Strictly blocked from direct downloading
       if (onStaffBlockedPrompt) {

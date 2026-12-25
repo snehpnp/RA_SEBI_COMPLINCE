@@ -561,3 +561,46 @@ export const syncSmsDeliveryReports = async (req: AuthenticatedRequest, res: Res
   }
 };
 
+
+export const autoSyncPendingSmsDlr = async () => {
+  try {
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const logs = await dynamicDb.NotificationLog.find({
+      channel: "SMS",
+      status: { $ne: "DELIVERED" },
+      createdAt: { $gte: since },
+      $or: [
+        { "data.scheduleId": { $exists: true, $ne: null } },
+        { "data.rawResponse": { $regex: /^\d+-\d{4}/ } }
+      ]
+    })
+      .sort({ createdAt: -1 })
+      .limit(50);
+
+    for (const log of logs) {
+      const d = log.data || {};
+      const schedId = d.scheduleId || (typeof d.rawResponse === "string" && /^\d+-\d{4}/.test(d.rawResponse.trim()) ? d.rawResponse.trim() : null);
+      if (!schedId) continue;
+
+      const dlr = await checkSmsDlrStatus(schedId, log.tenantId?.toString());
+      if (dlr && (dlr.status !== log.status || dlr.description !== d.dlrDescription)) {
+        log.status = dlr.status;
+        log.data = {
+          ...d,
+          scheduleId: schedId,
+          dlrStatus: dlr.dlrCode,
+          dlrCode: dlr.dlrCode,
+          dlrLabel: dlr.label,
+          dlrDescription: dlr.description,
+          dlrRawResponse: dlr.rawResponse,
+          dlrCheckedAt: new Date(),
+          failureReason: dlr.status !== "DELIVERED" ? dlr.description : null,
+          error: dlr.status !== "DELIVERED" ? dlr.description : null
+        };
+        await log.save();
+      }
+    }
+  } catch (error) {
+    console.error("[CRON] Auto-sync SMS DLR error:", error);
+  }
+};

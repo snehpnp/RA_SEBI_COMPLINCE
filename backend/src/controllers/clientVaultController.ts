@@ -411,6 +411,8 @@ export const listClientVaults = async (req: AuthenticatedRequest, res: Response)
         vaults = vaults.filter(v => v.planStatus === 'EXPIRED_PLAN');
       } else if (planStatusFilter === 'NO_PLAN') {
         vaults = vaults.filter(v => v.planStatus === 'NO_PLAN');
+      } else if (planStatusFilter === 'ACTIVE_KYC') {
+        vaults = vaults.filter((v: any) => v.planStatus === 'ACTIVE_PLAN' && (v.kraVerified === true || ['VERIFIED', 'APPROVED'].includes(String(v.kycStatus || '').toUpperCase())));
       }
     }
 
