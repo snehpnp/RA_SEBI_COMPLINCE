@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>RA SEBI Compliance Platform – Client Demo Guide</title>
+<style>
+  @page {
+    size: A4;
+    margin: 16mm 14mm 16mm 14mm;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    color: #1e293b;
+    line-height: 1.48;
+    font-size: 11px;
+    background: #ffffff;
+  }
+  .cover {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #2563eb 100%);
+    color: #ffffff;
+    padding: 30px 28px;
+    border-radius: 10px;
+    margin-bottom: 18px;
+  }
+  .cover .badge {
+    display: inline-block;
+    background: rgba(255,255,255,0.18);
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 9.5px;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    font-weight: 600;
+  }
+  .cover h1 {
+    font-size: 24px;
+    font-weight: 700;
+    margin-bottom: 6px;
+    line-height: 1.25;
+  }
+  .cover p {
+    font-size: 12px;
+    color: #dbeafe;
+    max-width: 92%;
+  }
+  h2 {
+    font-size: 14px;
+    color: #0f172a;
+    border-left: 4px solid #2563eb;
+    padding-left: 9px;
+    margin: 16px 0 8px 0;
+    font-weight: 700;
+    page-break-after: avoid;
+  }
+  h3 {
+    font-size: 11.5px;
+    color: #1e3a8a;
+    margin: 8px 0 4px 0;
+    font-weight: 700;
+    page-break-after: avoid;
+  }
+  p { margin-bottom: 5px; }
+  ul, ol { margin: 4px 0 6px 18px; }
+  li { margin-bottom: 3px; }
+  .box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin: 7px 0;
+    page-break-inside: avoid;
+  }
+  .pitch {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-left: 4px solid #2563eb;
+    border-radius: 6px;
+    padding: 9px 12px;
+    margin: 7px 0;
+    font-style: italic;
+    color: #1e3a8a;
+    page-break-inside: avoid;
+  }
+  .grid-2 {
+    display: flex;
+    gap: 10px;
+    margin: 7px 0;
+    page-break-inside: avoid;
+  }
+  .grid-2 > .card {
+    flex: 1;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-top: 3px solid #2563eb;
+    border-radius: 7px;
+    padding: 9px 11px;
+  }
+  .grid-2 > .card.green { border-top-color: #059669; }
+  .grid-2 > .card.purple { border-top-color: #7c3aed; }
+  .grid-2 > .card.amber { border-top-color: #d97706; }
+  .step {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 8px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 7px;
+    padding: 8px 11px;
+    page-break-inside: avoid;
+  }
+  .step-num {
+    min-width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #2563eb;
+    color: #fff;
+    font-weight: 700;
+    font-size: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 1px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 7px 0 10px 0;
+    font-size: 10.5px;
+    page-break-inside: avoid;
+  }
+  th {
+    background: #0f172a;
+    color: #ffffff;
+    text-align: left;
+    padding: 6px 8px;
+    font-weight: 600;
+  }
+  td {
+    border: 1px solid #e2e8f0;
+    padding: 6px 8px;
+    vertical-align: top;
+  }
+  tr:nth-child(even) td { background: #f8fafc; }
+  .tag {
+    display: inline-block;
+    background: #dbeafe;
+    color: #1e40af;
+    font-size: 9px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 4px;
+    margin-right: 3px;
+  }
+  .footer {
+    margin-top: 16px;
+    padding-top: 8px;
+    border-top: 1px solid #cbd5e1;
+    font-size: 9.5px;
+    color: #64748b;
+    display: flex;
+    justify-content: space-between;
+  }
+  .page-break { page-break-before: always; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="badge">Client Demo Playbook • Hinglish Edition</div>
+  <h1>SEBI Compliance &amp; Research Analyst Platform</h1>
+  <p>Complete step-by-step demo guide — shuruwat kaise karein, Client / Staff / Admin ka overview, Staff roles &amp; permissions, key USPs, checklist, aur common client Q&amp;A.</p>
+</div>
+
+<h2>1. Opening Pitch (Shuruwat kaise karein – 1 Min)</h2>
+<div class="pitch">
+  "Ye ek <b>SEBI-compliant Research Analyst &amp; Advisory Platform</b> hai jisme client onboarding se lekar DigiLocker KYC, Dynamic Agreement eSign, Payment, GST Invoice, Research Signals aur Compliance Audit sab kuch ek hi jagah automate hota hai. Isme 4 main panels hain: <b>Client</b>, <b>Staff</b>, <b>Admin</b> aur <b>Super Admin (White-Label)</b>."
+</div>
+
+<h2>2. End-to-End Live Demo Flow (Step-by-Step)</h2>
+
+<div class="step">
+  <div class="step-num">1</div>
+  <div>
+    <h3>Registration <span class="tag">KYC_PENDING</span></h3>
+    <p>Client apna name, mobile number, email aur password daal kar account create karta hai.</p>
+  </div>
+</div>
+
+<div class="step">
+  <div class="step-num">2</div>
+  <div>
+    <h3>DigiLocker KYC via Digio <span class="tag">AGREEMENT_PENDING</span></h3>
+    <p>PAN aur Aadhaar verification live DigiLocker ke through hota hai. Verified name, DOB, address aur masked Aadhaar (<code>XXXX-XXXX-1234</code>) auto-fill hokar <b>lock (<code>isDigiLockerLocked</code>)</b> ho jate hain taaki manual tampering na ho. Duplicate PAN check inbuilt hai.</p>
+  </div>
+</div>
+
+<div class="step">
+  <div class="step-num">3</div>
+  <div>
+    <h3>Dynamic Agreement &amp; Aadhaar eSign <span class="tag">PAYMENT_PENDING</span></h3>
+    <p>Verified data se automatically <b>SEBI-compliant Advisory Agreement PDF</b> generate hota hai. Client Aadhaar OTP se eSign karta hai, signed PDF server par save hoti hai aur <b>client ko email par copy auto-send</b> ho jati hai.</p>
+  </div>
+</div>
+
+<div class="step">
+  <div class="step-num">4</div>
+  <div>
+    <h3>Plan Selection &amp; Payment <span class="tag">ACTIVE</span></h3>
+    <p>Plans aur <b>Coupons</b> apply karke dikhayein. 3 payment options available hain: <b>Razorpay</b>, <b>CCAvenue</b>, aur <b>Manual UPI / Bank Transfer</b> (UTR + receipt upload). Success par <b>GST Tax Invoice PDF</b> (CGST/SGST/IGST breakdown ke saath) auto-generate aur email hoti hai.</p>
+  </div>
+</div>
+
+<div class="step">
+  <div class="step-num">5</div>
+  <div>
+    <h3>Active Client Portal &amp; Services</h3>
+    <p>Live <b>Stock Signals</b> (Target, Stoploss, Timeframe, Rationale), downloadable <b>SEBI Research Reports</b>, invoices/subscriptions history, aur <b>Support Tickets / Grievance Complaints</b>.</p>
+  </div>
+</div>
+
+<h2>3. Roles Overview: Client vs Staff vs Admin</h2>
+<table>
+  <thead>
+    <tr>
+      <th style="width: 16%;">Panel / Role</th>
+      <th style="width: 24%;">Kiske liye hai</th>
+      <th style="width: 60%;">Kya-kya kar sakte hain</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><b>Client Portal</b></td>
+      <td>End User / Investor</td>
+      <td>Self-onboarding (KYC → eSign → Payment), signed agreement &amp; GST invoice download, live signals &amp; research reports dekhna, support tickets &amp; grievance raise karna.</td>
+    </tr>
+    <tr>
+      <td><b>Staff Panel</b></td>
+      <td>Daily Operations &amp; Compliance Team</td>
+      <td>Role-based limited access (RBAC). Research/signals publish karna, manual UPI verification, support tickets/SCORES complaints handle karna, audit &amp; vault records maintain karna.</td>
+    </tr>
+    <tr>
+      <td><b>Admin Panel</b></td>
+      <td>RA Owner / Firm Head</td>
+      <td>Poori company ka 100% control — dashboard &amp; revenue analytics, client &amp; payment approvals, staff creation &amp; permissions, SEBI Digital Vault, monthly SEBI reports, aur API/company settings.</td>
+    </tr>
+    <tr>
+      <td><b>Super Admin</b></td>
+      <td>SaaS Platform Owner</td>
+      <td>Multi-tenant White-Label management — multiple RA companies, custom domains, aur API keys isolate karke manage karna (central API ke through, bina direct DB access ke).</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="pitch">
+  "Short mein — <b>Client</b> apna KYC se signal tak sab khud self-service karta hai, <b>Staff</b> daily operations aur compliance handle karta hai limited permissions ke saath, aur <b>Admin</b> ke paas poori firm, revenue, staff aur SEBI audit ka 100% control hota hai."
+</div>
+
+<div class="page-break"></div>
+
+<h2>4. Staff Panel ke Andar Kya Hota Hai? (Kon Kya Kaam Karta Hai)</h2>
+<p>Is platform mein <b>Role-Based Permission (RBAC)</b> system hai — Admin har staff member ko sirf uske kaam ka access deta hai:</p>
+
+<div class="grid-2">
+  <div class="card">
+    <h3>1. Research Analyst / Team</h3>
+    <ul>
+      <li>Live stock recommendations &amp; signals (Target, Stoploss, Timeframe, Rationale)</li>
+      <li>SEBI Research Reports banana aur publish karna</li>
+      <li>Data isolation: sirf apni banayi hui reports dikhti hain (<code>createdById</code> filter)</li>
+    </ul>
+  </div>
+  <div class="card green">
+    <h3>2. Compliance / Principal Officer</h3>
+    <ul>
+      <li>SEBI Checklist Audit &amp; Automated Compliance Sweep</li>
+      <li>SEBI Digital Vault check (agreements, invoices, KYC/KRA trail, call recordings)</li>
+      <li>Compliance Alerts &amp; Monthly SEBI Report Publishing</li>
+    </ul>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card purple">
+    <h3>3. Support / Grievance Officer</h3>
+    <ul>
+      <li>Client Support Tickets ka timely reply aur resolution</li>
+      <li><b>SCORES / Grievance Complaints</b> tracking &amp; redressal</li>
+      <li>Two-way communication with clients</li>
+    </ul>
+  </div>
+  <div class="card amber">
+    <h3>4. Operations &amp; Accounts Staff</h3>
+    <ul>
+      <li>Onboarding status track karna (<code>KYC_PENDING</code> → <code>ACTIVE</code>)</li>
+      <li>Manual UPI / Bank Transfer UTR &amp; receipt verify karna</li>
+      <li>Follow-up &amp; client activation coordination</li>
+    </ul>
+  </div>
+</div>
+
+<h2>5. Key Selling Points (Demo mein Zaroor Highlight Karein)</h2>
+<div class="box">
+  <ul>
+    <li><b>100% Paperless Onboarding:</b> KYC → eSign → Payment → GST Invoice sab automated, bina Excel/WhatsApp ke.</li>
+    <li><b>Audit-Ready SEBI Vault:</b> Signed agreements, invoices, KYC/KRA trail aur call recordings ek jagah organized.</li>
+    <li><b>Tamper-Proof Verification:</b> DigiLocker lock (<code>isDigiLockerLocked</code>) aur duplicate PAN check se fake/mismatch data nahi aata.</li>
+    <li><b>Flexible Payments:</b> Razorpay + CCAvenue + Manual UPI approval, teeno inbuilt hain.</li>
+    <li><b>White-Label SaaS Ready:</b> Har company apna custom domain, branding aur isolated API keys ke saath chala sakti hai.</li>
+  </ul>
+</div>
+
+<h2>6. Pre-Demo Checklist (Demo se Pehle Ready Rakhein)</h2>
+<div class="box">
+  <ol>
+    <li>Ek <b>fresh test client</b> ready rakhein (live onboarding dikhane ke liye).</li>
+    <li>Ek <b>already ACTIVE client</b> ready rakhein (direct signals, reports aur invoices dikhane ke liye).</li>
+    <li>Ek <b>Manual UPI receipt</b> sample image ready rakhein (Admin approval flow fast dikhane ke liye).</li>
+    <li>Ek <b>signed Agreement PDF</b> aur <b>GST Tax Invoice PDF</b> pehle se khol kar rakhein.</li>
+  </ol>
+</div>
+
+<h2>7. Common Client Questions &amp; Ready Answers</h2>
+<table>
+  <thead>
+    <tr>
+      <th style="width: 38%;">Client ka Sawaal</th>
+      <th style="width: 62%;">Aapka Short Answer</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>"Kya ye mere brand name aur domain par chalega?"</td>
+      <td>Haan, ye white-label multi-tenant architecture hai — aapka domain, logo aur API keys alag isolate hokar chalenge.</td>
+    </tr>
+    <tr>
+      <td>"Agar client UPI se direct payment kare?"</td>
+      <td>Manual payment option mein client UTR aur screenshot upload karega; Admin approve karte hi GST invoice aur subscription auto-active ho jayega.</td>
+    </tr>
+    <tr>
+      <td>"SEBI audit ke time saara data kahan milega?"</td>
+      <td>SEBI Digital Vault mein signed agreements, invoices, KYC/KRA trail aur call recordings ek jagah export-ready milte hain.</td>
+    </tr>
+    <tr>
+      <td>"Kya staff ko saara company data dikhega?"</td>
+      <td>Nahi, Role-Based Permission (RBAC) ki wajah se har staff sirf apne kaam ka module aur assigned data hi dekh sakta hai.</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="footer">
+  <span>RA SEBI Compliance Platform – Client Demo Guide</span>
+  <span>Prepared for Live Product Presentation</span>
+</div>
+
+</body>
+</html>
