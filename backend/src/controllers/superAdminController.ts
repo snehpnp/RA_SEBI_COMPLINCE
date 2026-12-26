@@ -379,11 +379,24 @@ export const getTenants = async (req: AuthenticatedRequest, res: Response) => {
           ).catch(() => {});
         }
 
+        const latestSub: any = await centralModels.TenantSubscription.findOne({
+          $or: [{ tenantId: tenantId }, { tenantId: cId }]
+        })
+          .sort({ endDate: -1, createdAt: -1 })
+          .populate('planId')
+          .lean();
+
         return {
           ...c,
           id: cId,
           _id: cId,
           tenantId: tenantId,
+          activeSubscription: latestSub ? {
+            planName: (latestSub.planId as any)?.name || 'Platform Plan',
+            status: latestSub.status,
+            startDate: latestSub.startDate,
+            endDate: latestSub.endDate
+          } : null,
           admin: adminUser ? {
             id: (adminUser._id || adminUser.id).toString(),
             email: adminUser.email,
@@ -2751,3 +2764,51 @@ export const runCompanyComplianceSweep = async (req: AuthenticatedRequest, res: 
   }
 };
 
+
+export const getSuperAdminSmtp = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const setting: any = await centralModels.SystemSetting.findOne({ key: "SUPER_ADMIN_SMTP" }).lean();
+    return res.status(200).json({
+      success: true,
+      data: setting?.value || {
+        smtpHost: "",
+        smtpPort: 587,
+        smtpUser: "",
+        smtpPassword: "",
+        smtpFrom: ""
+      }
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+export const updateSuperAdminSmtp = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { smtpHost, smtpPort, smtpUser, smtpPassword, smtpFrom } = req.body;
+    const existing: any = await centralModels.SystemSetting.findOne({ key: "SUPER_ADMIN_SMTP" }).lean();
+    const prev = existing?.value || {};
+
+    const payload = {
+      smtpHost: (smtpHost ?? prev.smtpHost ?? "").trim(),
+      smtpPort: Number(smtpPort || prev.smtpPort || 587),
+      smtpUser: (smtpUser ?? prev.smtpUser ?? "").trim(),
+      smtpPassword: smtpPassword && String(smtpPassword).trim() !== "" ? String(smtpPassword).trim() : (prev.smtpPassword || ""),
+      smtpFrom: (smtpFrom ?? prev.smtpFrom ?? smtpUser ?? prev.smtpUser ?? "").trim()
+    };
+
+    await centralModels.SystemSetting.findOneAndUpdate(
+      { key: "SUPER_ADMIN_SMTP" },
+      { $set: { key: "SUPER_ADMIN_SMTP", value: payload } },
+      { upsert: true, new: true }
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Super Admin SMTP settings saved successfully.",
+      data: payload
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};

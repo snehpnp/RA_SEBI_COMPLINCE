@@ -19,6 +19,7 @@ import { getCamsCredentials, getCamsToken } from '../services/camsKraService';
 import { logActivity } from '../services/activityService';
 import { DEFAULT_EMAIL_TEMPLATES } from '../utils/defaultEmailTemplates';
 import { getClientFyFeeSummary } from '../utils/feeCapHelper';
+import { checkPartTimeClientLimit } from '../utils/partTimeLimitHelper';
 import { isCouponExpired } from './couponController';
 
 const maskEmail = (email: string | null | undefined) => {
@@ -3853,6 +3854,12 @@ export const assignPlanByAdmin = async (req: AuthenticatedRequest, res: Response
       }
     }
     if (!client) return res.status(404).json({ success: false, message: 'Client not found.' });
+
+    const tenantForLimit = await dynamicDb.Tenant.findById(tenantId).lean();
+    const limitCheck = await checkPartTimeClientLimit(tenantForLimit, client, dynamicDb);
+    if (!limitCheck.allowed) {
+      return res.status(400).json({ success: false, code: 'PART_TIME_CLIENT_LIMIT_REACHED', message: limitCheck.message });
+    }
 
     const actualClientId = client._id || client.id;
     const clientProfile = await dynamicDb.ClientProfile.findOne({ $or: [{ clientId: actualClientId }, { clientId: client.userId }] }).lean();

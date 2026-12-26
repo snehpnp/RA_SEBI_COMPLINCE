@@ -904,6 +904,7 @@ export default function ClientVaultExplorer({ canDownload: propCanDownload, isMa
                   >
                     <option value="ALL">📁 All Clients</option>
                     <option value="ACTIVE">🟢 Active Plans Only</option>
+                    <option value="ACTIVE_KYC">✅ Active + KYC Done</option>
                     <option value="EXPIRED">🟡 Expired Plans Only</option>
                     <option value="NO_PLAN">⚪ No Plan (Signups Only)</option>
                   </select>
@@ -1031,6 +1032,16 @@ export default function ClientVaultExplorer({ canDownload: propCanDownload, isMa
               >
                 <span className="w-2 h-2 rounded-full bg-slate-400" />
                 <span>No Plan (Signups Only)</span>
+              </button>
+              <button
+                onClick={() => setPlanStatusFilter('ACTIVE_KYC')}
+                className={`px-3 py-1.5 rounded-xl font-bold transition flex items-center gap-1.5 shrink-0 ${planStatusFilter === 'ACTIVE_KYC'
+                    ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/20'
+                    : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-900/10'
+                  }`}
+              >
+                <span className="w-2 h-2 rounded-full bg-indigo-500" />
+                <span>Active + KYC Done</span>
               </button>
             </div>
 

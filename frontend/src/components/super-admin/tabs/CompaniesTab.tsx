@@ -103,6 +103,7 @@ export default function CompaniesTab({
               <TableHead>SEBI Registration</TableHead>
               <TableHead>PAN / GST</TableHead>
               <TableHead>Created At</TableHead>
+              <TableHead>Plan Validity</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="text-right">Actions</TableHead>
             </TableRow>
@@ -139,6 +140,22 @@ export default function CompaniesTab({
                 </TableCell>
                 <TableCell className="text-slate-600 dark:text-slate-400 text-xs">
                   {comp.createdAt ? new Date(comp.createdAt).toLocaleDateString() : 'N/A'}
+                </TableCell>
+                <TableCell className="text-xs">
+                  {comp.activeSubscription?.endDate ? (() => {
+                    const end = new Date(comp.activeSubscription.endDate);
+                    const daysLeft = Math.ceil((end.getTime() - Date.now()) / (1000 * 3600 * 24));
+                    const isExpired = daysLeft <= 0;
+                    const isExpiringSoon = daysLeft > 0 && daysLeft <= 7;
+                    return (
+                      <div>
+                        <span className="font-semibold text-slate-800 dark:text-slate-200 block">{comp.activeSubscription.planName}</span>
+                        <span className={`text-[10px] font-mono font-bold ${isExpired ? 'text-rose-500' : isExpiringSoon ? 'text-amber-500' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                          {isExpired ? `Expired (${end.toLocaleDateString()})` : `Valid till ${end.toLocaleDateString()} (${daysLeft}d)`}
+                        </span>
+                      </div>
+                    );
+                  })() : <span className="text-slate-400 text-[11px]">No Plan</span>}
                 </TableCell>
                 <TableCell>
                   <span className={`inline-flex px-2.5 py-1 rounded-md text-[10px] font-bold tracking-wider uppercase ${comp.status === 'ACTIVE' ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20' : comp.status === 'SUSPENDED' ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20' : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'}`}>

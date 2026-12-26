@@ -268,6 +268,17 @@ class ApiClient {
     return this.request('/super-admin/tenants');
   }
 
+  async getSuperAdminSmtp() {
+    return this.request('/super-admin/smtp');
+  }
+
+  async updateSuperAdminSmtp(payload: { smtpHost: string; smtpPort: number; smtpUser: string; smtpPassword?: string; smtpFrom?: string }) {
+    return this.request('/super-admin/smtp', {
+      method: 'PUT',
+      body: JSON.stringify(payload)
+    });
+  }
+
   // --- SAAS SUBSCRIPTION PLANS & PLATFORM BILLING ---
   async getPlatformPlans() {
     return this.request('/super-admin/platform-plans');
@@ -413,6 +424,15 @@ class ApiClient {
     return this.request('/tenant-subscription/gateway/verify', {
       method: 'POST',
       body: JSON.stringify(payload)
+    });
+  }
+
+  async uploadTenantPaymentProof(file: File) {
+    const formData = new FormData();
+    formData.append('proof', file);
+    return this.request('/tenant-subscription/upload-proof', {
+      method: 'POST',
+      body: formData
     });
   }
 
