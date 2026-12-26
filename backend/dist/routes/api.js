@@ -214,6 +214,8 @@ router.get('/super-admin/tenants/:id/clients', auth_1.authenticateJWT, (0, auth_
 router.get('/super-admin/tenants/:id/staff', auth_1.authenticateJWT, (0, auth_1.requireRoles)(['SUPER_ADMIN']), superAdminController_1.getCompanyStaff);
 router.get('/super-admin/tenants/:id/compliance', auth_1.authenticateJWT, (0, auth_1.requireRoles)(['SUPER_ADMIN']), superAdminController_1.getCompanyCompliance);
 router.post('/super-admin/tenants/:id/compliance/sweep', auth_1.authenticateJWT, (0, auth_1.requireRoles)(['SUPER_ADMIN']), superAdminController_1.runCompanyComplianceSweep);
+router.get('/super-admin/smtp', auth_1.authenticateJWT, (0, auth_1.requireRoles)(['SUPER_ADMIN']), superAdminController_1.getSuperAdminSmtp);
+router.put('/super-admin/smtp', auth_1.authenticateJWT, (0, auth_1.requireRoles)(['SUPER_ADMIN']), superAdminController_1.updateSuperAdminSmtp);
 router.use('/third-party-api', third_party_api_1.thirdPartyRoutes);
 router.get('/super-admin/tenants/:tenantId/permissions', auth_1.authenticateJWT, (0, auth_1.requireRoles)(['SUPER_ADMIN']), permissionController_1.getTenantPermissions);
 router.put('/super-admin/tenants/:tenantId/permissions', auth_1.authenticateJWT, (0, auth_1.requireRoles)(['SUPER_ADMIN']), permissionController_1.updateTenantPermissions);
@@ -289,6 +291,7 @@ router.get('/tenant-subscription/payment-options', auth_1.authenticateJWT, (0, a
 router.post('/tenant-subscription/gateway/order', auth_1.authenticateJWT, (0, auth_1.requireRoles)(['ADMIN']), saasPlanController_1.initiateTenantPlatformGatewayOrder);
 router.post('/tenant-subscription/gateway/verify', auth_1.authenticateJWT, (0, auth_1.requireRoles)(['ADMIN']), saasPlanController_1.verifyTenantPlatformGatewayPayment);
 router.post('/tenant-subscription/offline-payment', auth_1.authenticateJWT, (0, auth_1.requireRoles)(['ADMIN']), saasPlanController_1.submitTenantPlatformOfflinePayment);
+router.post('/tenant-subscription/upload-proof', auth_1.authenticateJWT, (0, auth_1.requireRoles)(['ADMIN']), upload.single('proof'), saasPlanController_1.uploadTenantPaymentProof);
 // Custom Pages (Admin & Read-only for Staff/CO/PO)
 router.get('/admin/pages', auth_1.authenticateJWT, pageController_1.getAdminPages);
 router.post('/admin/pages', auth_1.authenticateJWT, (0, auth_1.requireRoles)(['ADMIN']), pageController_1.savePage);

@@ -267,6 +267,26 @@ const checkComplianceForTenant = async (tenantId) => {
                             $set: { remarks: ((latestPenaltyAlert.remarks || '') + ' [COUNT_DROPPED]').trim() }
                         });
                     }
+                    // Early Warning at 60+ active clients (before hitting 75 hard cap)
+                    if (activeClientsCount >= 60) {
+                        const existingWarning = await db_1.default.ComplianceAlert.findOne({
+                            tenantId,
+                            alertType: 'PART_TIME_LIMIT_WARNING',
+                            status: 'OPEN'
+                        }).lean();
+                        if (!existingWarning) {
+                            const warnAlert = await db_1.default.ComplianceAlert.create({
+                                tenantId,
+                                alertType: 'PART_TIME_LIMIT_WARNING',
+                                severity: 'MEDIUM',
+                                description: `Approaching Part-Time RA Limit: You currently have ${activeClientsCount}/75 active clients. Plan purchases & new client activations will be blocked at 75. Consider upgrading to Full-Time RA.`
+                            });
+                            alertsCreated.push(warnAlert.toObject());
+                        }
+                    }
+                    else {
+                        await db_1.default.ComplianceAlert.updateMany({ tenantId, alertType: 'PART_TIME_LIMIT_WARNING', status: 'OPEN' }, { $set: { status: 'CLOSED', remarks: 'Auto-resolved: Active clients below 60.', closedAt: new Date() } });
+                    }
                 }
             }
             // 2. SEBI CERTIFICATE EXPIRY CHECK (90-day warning)

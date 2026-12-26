@@ -92,7 +92,7 @@ app.use(tenantResolver_1.default);
 // Routes mapping
 app.use('/api/v1', api_1.default);
 app.use('/third-party-api', third_party_api_1.thirdPartyRoutes);
-// Health check endpoint
+// Health check endpoint180839
 app.get('/health', async (req, res) => {
     try {
         if (db_1.centralConnection.readyState !== 1) {

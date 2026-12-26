@@ -57,6 +57,7 @@ const camsKraService_1 = require("../services/camsKraService");
 const activityService_1 = require("../services/activityService");
 const defaultEmailTemplates_1 = require("../utils/defaultEmailTemplates");
 const feeCapHelper_1 = require("../utils/feeCapHelper");
+const partTimeLimitHelper_1 = require("../utils/partTimeLimitHelper");
 const couponController_1 = require("./couponController");
 const maskEmail = (email) => {
     if (!email)
@@ -3625,6 +3626,11 @@ const assignPlanByAdmin = async (req, res) => {
         }
         if (!client)
             return res.status(404).json({ success: false, message: 'Client not found.' });
+        const tenantForLimit = await db_1.default.Tenant.findById(tenantId).lean();
+        const limitCheck = await (0, partTimeLimitHelper_1.checkPartTimeClientLimit)(tenantForLimit, client, db_1.default);
+        if (!limitCheck.allowed) {
+            return res.status(400).json({ success: false, code: 'PART_TIME_CLIENT_LIMIT_REACHED', message: limitCheck.message });
+        }
         const actualClientId = client._id || client.id;
         const clientProfile = await db_1.default.ClientProfile.findOne({ $or: [{ clientId: actualClientId }, { clientId: client.userId }] }).lean();
         let plan = null;

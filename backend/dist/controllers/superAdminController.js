@@ -36,7 +36,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.runCompanyComplianceSweep = exports.getCompanyCompliance = exports.getCompanyStaff = exports.getCompanyClients = exports.testMongoConnection = exports.verifyDomainUrl = exports.syncAllTenantsApi = exports.syncTenantApi = exports.provisionTenantDb = exports.updateComplianceRule = exports.getComplianceRules = exports.parseNismCertificate = exports.parseSebiCertificate = exports.updateSuperAdminPassword = exports.updateTenantDetails = exports.getTenantDetails = exports.getGlobalTelemetry = exports.getAuditLogs = exports.getCompanyPanelStats = exports.impersonateTenant = exports.permanentDeleteTenant = exports.restoreTenant = exports.deleteTenant = exports.toggleTenantCompliance = exports.toggleTenantStatus = exports.getTenants = exports.getTenantDocumentHistory = exports.createTenant = void 0;
+exports.updateSuperAdminSmtp = exports.getSuperAdminSmtp = exports.runCompanyComplianceSweep = exports.getCompanyCompliance = exports.getCompanyStaff = exports.getCompanyClients = exports.testMongoConnection = exports.verifyDomainUrl = exports.syncAllTenantsApi = exports.syncTenantApi = exports.provisionTenantDb = exports.updateComplianceRule = exports.getComplianceRules = exports.parseNismCertificate = exports.parseSebiCertificate = exports.updateSuperAdminPassword = exports.updateTenantDetails = exports.getTenantDetails = exports.getGlobalTelemetry = exports.getAuditLogs = exports.getCompanyPanelStats = exports.impersonateTenant = exports.permanentDeleteTenant = exports.restoreTenant = exports.deleteTenant = exports.toggleTenantCompliance = exports.toggleTenantStatus = exports.getTenants = exports.getTenantDocumentHistory = exports.createTenant = void 0;
 const mongoose_1 = __importDefault(require("mongoose"));
 const mongodb_1 = require("mongodb");
 const db_1 = __importStar(require("../config/db"));
@@ -361,11 +361,23 @@ const getTenants = async (req, res) => {
                     }
                 }, { upsert: true }).catch(() => { });
             }
+            const latestSub = await db_1.centralModels.TenantSubscription.findOne({
+                $or: [{ tenantId: tenantId }, { tenantId: cId }]
+            })
+                .sort({ endDate: -1, createdAt: -1 })
+                .populate('planId')
+                .lean();
             return {
                 ...c,
                 id: cId,
                 _id: cId,
                 tenantId: tenantId,
+                activeSubscription: latestSub ? {
+                    planName: latestSub.planId?.name || 'Platform Plan',
+                    status: latestSub.status,
+                    startDate: latestSub.startDate,
+                    endDate: latestSub.endDate
+                } : null,
                 admin: adminUser ? {
                     id: (adminUser._id || adminUser.id).toString(),
                     email: adminUser.email,
@@ -2463,3 +2475,46 @@ const runCompanyComplianceSweep = async (req, res) => {
     }
 };
 exports.runCompanyComplianceSweep = runCompanyComplianceSweep;
+const getSuperAdminSmtp = async (req, res) => {
+    try {
+        const setting = await db_1.centralModels.SystemSetting.findOne({ key: "SUPER_ADMIN_SMTP" }).lean();
+        return res.status(200).json({
+            success: true,
+            data: setting?.value || {
+                smtpHost: "",
+                smtpPort: 587,
+                smtpUser: "",
+                smtpPassword: "",
+                smtpFrom: ""
+            }
+        });
+    }
+    catch (error) {
+        return res.status(500).json({ success: false, message: error.message });
+    }
+};
+exports.getSuperAdminSmtp = getSuperAdminSmtp;
+const updateSuperAdminSmtp = async (req, res) => {
+    try {
+        const { smtpHost, smtpPort, smtpUser, smtpPassword, smtpFrom } = req.body;
+        const existing = await db_1.centralModels.SystemSetting.findOne({ key: "SUPER_ADMIN_SMTP" }).lean();
+        const prev = existing?.value || {};
+        const payload = {
+            smtpHost: (smtpHost ?? prev.smtpHost ?? "").trim(),
+            smtpPort: Number(smtpPort || prev.smtpPort || 587),
+            smtpUser: (smtpUser ?? prev.smtpUser ?? "").trim(),
+            smtpPassword: smtpPassword && String(smtpPassword).trim() !== "" ? String(smtpPassword).trim() : (prev.smtpPassword || ""),
+            smtpFrom: (smtpFrom ?? prev.smtpFrom ?? smtpUser ?? prev.smtpUser ?? "").trim()
+        };
+        await db_1.centralModels.SystemSetting.findOneAndUpdate({ key: "SUPER_ADMIN_SMTP" }, { $set: { key: "SUPER_ADMIN_SMTP", value: payload } }, { upsert: true, new: true });
+        return res.status(200).json({
+            success: true,
+            message: "Super Admin SMTP settings saved successfully.",
+            data: payload
+        });
+    }
+    catch (error) {
+        return res.status(500).json({ success: false, message: error.message });
+    }
+};
+exports.updateSuperAdminSmtp = updateSuperAdminSmtp;

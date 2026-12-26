@@ -390,6 +390,9 @@ const listClientVaults = async (req, res) => {
             else if (planStatusFilter === 'NO_PLAN') {
                 vaults = vaults.filter(v => v.planStatus === 'NO_PLAN');
             }
+            else if (planStatusFilter === 'ACTIVE_KYC') {
+                vaults = vaults.filter((v) => v.planStatus === 'ACTIVE_PLAN' && (v.kraVerified === true || ['VERIFIED', 'APPROVED'].includes(String(v.kycStatus || '').toUpperCase())));
+            }
         }
         return res.status(200).json({
             success: true,
