@@ -6202,7 +6202,7 @@ function AdminDashboardContent() {
                     <img
                       src={logoSrc}
                       alt={displayName}
-                      className={`max-h-10 object-contain transition-all duration-300 ${isSidebarCollapsed ? 'max-w-[32px]' : 'max-w-[180px]'}`}
+                      className={`max-h-[6.5rem] object-contain transition-all duration-300 ${isSidebarCollapsed ? 'max-w-[32px]' : 'max-w-[180px]'}`}
                     />
                   );
                 }
