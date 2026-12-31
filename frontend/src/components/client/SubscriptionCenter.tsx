@@ -1168,7 +1168,7 @@ export default function SubscriptionCenter({
               ) : (
                 <>
                 {/* SEBI Annual Fee Limit Banner for Client */}
-                {feeSummary && (
+                {false && feeSummary && (
                   <div className={`mb-6 p-4 rounded-2xl border text-sm flex items-start gap-3.5 ${
                     feeSummary.isQuotaFull
                       ? 'bg-rose-500/10 border-rose-500/30 text-rose-300'

@@ -195,7 +195,10 @@ export default function Dashboard({
         setTopActivity(notifRes.data.slice(0, 4));
       }
       if (subRes.success && subRes.data) {
-        const active = subRes.data.find((s: any) => s.status === 'ACTIVE');
+        const now = new Date();
+        const active = subRes.data
+          .filter((s: any) => s.status === 'ACTIVE' && (!s.endDate || new Date(s.endDate) > now))
+          .sort((a: any, b: any) => new Date(b.endDate || 0).getTime() - new Date(a.endDate || 0).getTime())[0];
         setActiveSub(active || null);
       }
     } catch (err) {

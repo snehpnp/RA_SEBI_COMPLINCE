@@ -57,6 +57,16 @@ import { PlatformBillingConfig, PlatformBillingConfigSchema, IPlatformBillingCon
 import { TenantSubscription, TenantSubscriptionSchema, ITenantSubscription } from './TenantSubscription';
 import { PlatformInvoice, PlatformInvoiceSchema, IPlatformInvoice } from './PlatformInvoice';
 import { PlatformPlanRequest, PlatformPlanRequestSchema, IPlatformPlanRequest } from './PlatformPlanRequest';
+import {
+  Basket, BasketSchema, IBasket,
+  BasketRebalanceLog, BasketRebalanceLogSchema, IBasketRebalanceLog,
+  BasketSubscription, BasketSubscriptionSchema, IBasketSubscription,
+  ClientBasketPortfolio, ClientBasketPortfolioSchema, IClientBasketPortfolio
+} from './Basket';
+import {
+  Strategy, StrategySchema, IStrategy,
+  StrategySubscription, StrategySubscriptionSchema, IStrategySubscription
+} from './Strategy';
 
 // Re-export all models and interfaces
 export {
@@ -115,7 +125,13 @@ export {
   PlatformBillingConfig, PlatformBillingConfigSchema, IPlatformBillingConfig,
   TenantSubscription, TenantSubscriptionSchema, ITenantSubscription,
   PlatformInvoice, PlatformInvoiceSchema, IPlatformInvoice,
-  PlatformPlanRequest, PlatformPlanRequestSchema, IPlatformPlanRequest
+  PlatformPlanRequest, PlatformPlanRequestSchema, IPlatformPlanRequest,
+  Basket, BasketSchema, IBasket,
+  BasketRebalanceLog, BasketRebalanceLogSchema, IBasketRebalanceLog,
+  BasketSubscription, BasketSubscriptionSchema, IBasketSubscription,
+  ClientBasketPortfolio, ClientBasketPortfolioSchema, IClientBasketPortfolio,
+  Strategy, StrategySchema, IStrategy,
+  StrategySubscription, StrategySubscriptionSchema, IStrategySubscription
 };
 
 /**
@@ -174,6 +190,12 @@ export interface ITenantModels {
   TenantSubscription: Model<ITenantSubscription>;
   PlatformInvoice: Model<IPlatformInvoice>;
   PlatformPlanRequest: Model<IPlatformPlanRequest>;
+  Basket: Model<IBasket>;
+  BasketRebalanceLog: Model<IBasketRebalanceLog>;
+  BasketSubscription: Model<IBasketSubscription>;
+  ClientBasketPortfolio: Model<IClientBasketPortfolio>;
+  Strategy: Model<IStrategy>;
+  StrategySubscription: Model<IStrategySubscription>;
 
   // Lowercase / camelCase aliases
   tenant: Model<ITenant>;
@@ -296,7 +318,13 @@ export function registerTenantModels(connection: Connection): ITenantModels {
     SmsTemplate: (connection.models.SmsTemplate || connection.model<ISmsTemplate>('SmsTemplate', SmsTemplateSchema, 'SmsTemplate')) as Model<ISmsTemplate>,
     ClientCallRecording: (connection.models.ClientCallRecording || connection.model<IClientCallRecording>('ClientCallRecording', ClientCallRecordingSchema, 'ClientCallRecording')) as Model<IClientCallRecording>,
     Faq: (connection.models.Faq || connection.model<IFaq>('Faq', FaqSchema, 'Faq')) as Model<IFaq>,
-    VideoKycSession: (connection.models.VideoKycSession || connection.model<IVideoKycSession>('VideoKycSession', VideoKycSessionSchema, 'VideoKycSession')) as Model<IVideoKycSession>
+    VideoKycSession: (connection.models.VideoKycSession || connection.model<IVideoKycSession>('VideoKycSession', VideoKycSessionSchema, 'VideoKycSession')) as Model<IVideoKycSession>,
+    Basket: (connection.models.Basket || connection.model<IBasket>('Basket', BasketSchema, 'Basket')) as Model<IBasket>,
+    BasketRebalanceLog: (connection.models.BasketRebalanceLog || connection.model<IBasketRebalanceLog>('BasketRebalanceLog', BasketRebalanceLogSchema, 'BasketRebalanceLog')) as Model<IBasketRebalanceLog>,
+    BasketSubscription: (connection.models.BasketSubscription || connection.model<IBasketSubscription>('BasketSubscription', BasketSubscriptionSchema, 'BasketSubscription')) as Model<IBasketSubscription>,
+    ClientBasketPortfolio: (connection.models.ClientBasketPortfolio || connection.model<IClientBasketPortfolio>('ClientBasketPortfolio', ClientBasketPortfolioSchema, 'ClientBasketPortfolio')) as Model<IClientBasketPortfolio>,
+    Strategy: (connection.models.Strategy || connection.model<IStrategy>('Strategy', StrategySchema, 'Strategy')) as Model<IStrategy>,
+    StrategySubscription: (connection.models.StrategySubscription || connection.model<IStrategySubscription>('StrategySubscription', StrategySubscriptionSchema, 'StrategySubscription')) as Model<IStrategySubscription>
   };
 
   return {
@@ -351,6 +379,12 @@ export function registerTenantModels(connection: Connection): ITenantModels {
     smsTemplate: models.SmsTemplate,
     clientCallRecording: models.ClientCallRecording,
     faq: models.Faq,
-    videoKycSession: models.VideoKycSession
+    videoKycSession: models.VideoKycSession,
+    basket: models.Basket,
+    basketRebalanceLog: models.BasketRebalanceLog,
+    basketSubscription: models.BasketSubscription,
+    clientBasketPortfolio: models.ClientBasketPortfolio,
+    strategy: models.Strategy,
+    strategySubscription: models.StrategySubscription
   };
 }

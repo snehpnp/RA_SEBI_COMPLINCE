@@ -24,6 +24,8 @@ import ComplaintReportAdmin from '../../components/admin/ComplaintReportAdmin';
 import { formatPan, formatAadhaar } from '../../utils/formatters';
 import SignalManagement from '../../components/SignalManagement';
 import AdminResearchReports from '../../components/admin/AdminResearchReports';
+import AdminBasketsTab from '../../components/admin/AdminBasketsTab';
+import AdminStrategiesTab from '../../components/admin/AdminStrategiesTab';
 import TradeDeliveryReports from '../../components/admin/TradeDeliveryReports';
 import SignatureSettingsTab from '../../components/admin/SignatureSettingsTab';
 import CustomPageView from '../../components/client/CustomPageView';
@@ -115,6 +117,22 @@ const NAV_CONFIG: NavModule[] = [
     accessKey: 'ACCESS_RESEARCH',
     moduleLabel: 'Research Reports',
     moduleDesc: 'Manage and upload PDF research reports',
+  },
+  {
+    tab: 'baskets',
+    label: 'Baskets',
+    icon: 'Database',
+    accessKey: 'ACCESS_BASKETS',
+    moduleLabel: 'Baskets Module',
+    moduleDesc: 'View, create, and rebalance model stock baskets',
+  },
+  {
+    tab: 'strategies',
+    label: 'Strategies',
+    icon: 'TrendingUp',
+    accessKey: 'ACCESS_STRATEGIES',
+    moduleLabel: 'F&O Strategies',
+    moduleDesc: 'Create, update, and close multi-leg Option & Future strategies',
   },
   {
     tab: 'l2-approvals',
@@ -299,6 +317,16 @@ function AdminDashboardContent() {
 
   const hasPermission = (permCode: string) => {
     if (user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN') return true;
+    if (permCode === 'ACCESS_STRATEGIES') {
+      return user?.role === 'RESEARCHER' || user?.permissions?.includes('ACCESS_RESEARCH') || false;
+    }
+    if (permCode === 'ACCESS_BASKETS') {
+      return user?.permissions?.includes('ACCESS_BASKETS') ||
+             user?.permissions?.includes('VIEW_BASKETS') ||
+             user?.permissions?.includes('MANAGE_BASKETS') ||
+             user?.permissions?.includes('ASSIGN_BASKETS') ||
+             false;
+    }
     if (permCode === 'ACCESS_L2_VERIFICATION') {
       return user?.permissions?.includes('ACCESS_L2_VERIFICATION') ||
              user?.permissions?.includes('APPROVE_L2_PAYMENTS') ||
@@ -7956,6 +7984,22 @@ function AdminDashboardContent() {
          ==================================================== */}
                   {activeTab === 'research-reports' && hasPermission('ACCESS_RESEARCH') && (
                     <AdminResearchReports />
+                  )}
+
+                  {activeTab === 'baskets' && hasPermission('ACCESS_BASKETS') && (
+                    <div className="mx-6 animate-fade-in">
+                      <AdminBasketsTab
+                        plans={adminPlans}
+                        canManage={hasPermission('MANAGE_BASKETS')}
+                        canAssign={hasPermission('ASSIGN_BASKETS')}
+                      />
+                    </div>
+                  )}
+
+                  {activeTab === 'strategies' && hasPermission('ACCESS_STRATEGIES') && (
+                    <div className="mx-6 animate-fade-in">
+                      <AdminStrategiesTab plans={adminPlans} userRole={user?.role} />
+                    </div>
                   )}
 
                   {/* ====================================================

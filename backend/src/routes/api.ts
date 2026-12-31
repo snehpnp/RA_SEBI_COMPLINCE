@@ -1,6 +1,6 @@
 import { dispatchExportFileEmail } from '../controllers/filePolicyController';
 import { handleL2PaymentAction } from '../controllers/l2PaymentController';
-import { requestVaultOtp, verifyVaultOtp, requireVaultToken, getVaultPenalties, togglePenaltyMask } from '../controllers/secretVaultController';
+import { requestVaultOtp, verifyVaultOtp, requireVaultToken, getVaultPenalties, togglePenaltyMask, getVaultComplaints, toggleComplaintMask } from '../controllers/secretVaultController';
 import { Router } from 'express';
 import multer from 'multer';
 import path from 'path';
@@ -2208,6 +2208,65 @@ router.post('/admin/secret-vault/send-otp', authenticateJWT, requireRoles(['SUPE
 router.post('/admin/secret-vault/verify-otp', authenticateJWT, requireRoles(['SUPER_ADMIN', 'ADMIN']), verifyVaultOtp);
 router.get('/admin/secret-vault/penalties', authenticateJWT, requireRoles(['SUPER_ADMIN', 'ADMIN']), requireVaultToken, getVaultPenalties);
 router.post('/admin/secret-vault/toggle-mask', authenticateJWT, requireRoles(['SUPER_ADMIN', 'ADMIN']), requireVaultToken, togglePenaltyMask);
+router.get('/admin/secret-vault/complaints', authenticateJWT, requireRoles(['SUPER_ADMIN', 'ADMIN']), requireVaultToken, getVaultComplaints);
+router.post('/admin/secret-vault/toggle-complaint-mask', authenticateJWT, requireRoles(['SUPER_ADMIN', 'ADMIN']), requireVaultToken, toggleComplaintMask);
+
+import {
+  listAdminBaskets,
+  getAdminBasketLiveQuotes,
+  createBasket,
+  updateBasket,
+  rebalanceBasket,
+  listClientBaskets,
+  subscribeStandaloneBasket,
+  startClientBasketPortfolio,
+  previewClientRebalance,
+  applyClientRebalance,
+  resetClientBasketPortfolio,
+  getAdminBasketSubscribers,
+  assignBasketToClient
+} from '../controllers/basketController';
+import {
+  listAdminStrategies,
+  getAdminFnoMeta,
+  getAdminFnoStocks,
+  createStrategy,
+  updateStrategy,
+  closeStrategy,
+  deleteStrategy,
+  listClientStrategies,
+  subscribeStandaloneStrategy,
+  assignStrategyToClient
+} from '../controllers/strategyController';
+
+// ----------------------------------------------------
+// BASKET & STRATEGY ROUTES (ISOLATED)
+// ----------------------------------------------------
+router.get('/admin/baskets', authenticateJWT, requireRoles(['ADMIN', 'SUPER_ADMIN', 'RESEARCHER', 'COMPLIANCE_OFFICER']), requireAnyPermission(['ACCESS_BASKETS', 'VIEW_BASKETS', 'MANAGE_BASKETS', 'ACCESS_PLANS']), listAdminBaskets);
+router.get('/admin/baskets/live-quotes', authenticateJWT, requireRoles(['ADMIN', 'SUPER_ADMIN', 'RESEARCHER', 'COMPLIANCE_OFFICER']), requireAnyPermission(['ACCESS_BASKETS', 'VIEW_BASKETS', 'MANAGE_BASKETS', 'ACCESS_PLANS']), getAdminBasketLiveQuotes);
+router.get('/admin/baskets/:id/subscribers', authenticateJWT, requireRoles(['ADMIN', 'SUPER_ADMIN', 'RESEARCHER', 'COMPLIANCE_OFFICER']), requireAnyPermission(['ACCESS_BASKETS', 'VIEW_BASKETS', 'MANAGE_BASKETS', 'ACCESS_PLANS']), getAdminBasketSubscribers);
+router.post('/admin/baskets/:id/assign', authenticateJWT, requireRoles(['ADMIN', 'SUPER_ADMIN', 'RESEARCHER']), requireAnyPermission(['ASSIGN_BASKETS', 'MANAGE_BASKETS']), assignBasketToClient);
+router.post('/admin/baskets', authenticateJWT, requireRoles(['ADMIN', 'SUPER_ADMIN', 'RESEARCHER']), requireAnyPermission(['MANAGE_BASKETS', 'ACCESS_BASKETS']), createBasket);
+router.put('/admin/baskets/:id', authenticateJWT, requireRoles(['ADMIN', 'SUPER_ADMIN', 'RESEARCHER']), requireAnyPermission(['MANAGE_BASKETS', 'ACCESS_BASKETS']), updateBasket);
+router.post('/admin/baskets/:id/rebalance', authenticateJWT, requireRoles(['ADMIN', 'SUPER_ADMIN', 'RESEARCHER']), requireAnyPermission(['MANAGE_BASKETS', 'ACCESS_BASKETS']), rebalanceBasket);
+router.get('/client/baskets', authenticateJWT, requireRoles(['CLIENT']), listClientBaskets);
+router.post('/client/baskets/:id/subscribe', authenticateJWT, requireRoles(['CLIENT']), subscribeStandaloneBasket);
+router.post('/client/baskets/:id/start-portfolio', authenticateJWT, requireRoles(['CLIENT']), startClientBasketPortfolio);
+router.get('/client/baskets/:id/rebalance-preview', authenticateJWT, requireRoles(['CLIENT']), previewClientRebalance);
+router.post('/client/baskets/:id/apply-rebalance', authenticateJWT, requireRoles(['CLIENT']), applyClientRebalance);
+router.delete('/client/baskets/:id/portfolio', authenticateJWT, requireRoles(['CLIENT']), resetClientBasketPortfolio);
+
+// STRATEGY ROUTES (F&O MULTI-LEG)
+router.get('/admin/strategies', authenticateJWT, requireRoles(['ADMIN', 'SUPER_ADMIN', 'RESEARCHER', 'COMPLIANCE_OFFICER']), listAdminStrategies);
+router.get('/admin/strategies/fno-meta', authenticateJWT, requireRoles(['ADMIN', 'SUPER_ADMIN', 'RESEARCHER', 'COMPLIANCE_OFFICER']), getAdminFnoMeta);
+router.get('/admin/strategies/fno-stocks', authenticateJWT, requireRoles(['ADMIN', 'SUPER_ADMIN', 'RESEARCHER', 'COMPLIANCE_OFFICER']), getAdminFnoStocks);
+router.post('/admin/strategies', authenticateJWT, requireRoles(['RESEARCHER']), createStrategy);
+router.put('/admin/strategies/:id', authenticateJWT, requireRoles(['RESEARCHER']), updateStrategy);
+router.post('/admin/strategies/:id/close', authenticateJWT, requireRoles(['RESEARCHER']), closeStrategy);
+router.delete('/admin/strategies/:id', authenticateJWT, requireRoles(['ADMIN', 'SUPER_ADMIN']), deleteStrategy);
+router.post('/admin/strategies/:id/assign', authenticateJWT, requireRoles(['ADMIN', 'SUPER_ADMIN']), assignStrategyToClient);
+router.get('/client/strategies', authenticateJWT, requireRoles(['CLIENT']), listClientStrategies);
+router.post('/client/strategies/:id/subscribe', authenticateJWT, requireRoles(['CLIENT']), subscribeStandaloneStrategy);
 
 export default router;
 

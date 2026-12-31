@@ -297,3 +297,52 @@ export const togglePenaltyMask = async (req: AuthenticatedRequest, res: Response
     return res.status(500).json({ success: false, message: error?.message || 'Failed to update mask state' });
   }
 };
+
+export const getVaultComplaints = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const tenantId = req.user?.tenantId;
+    const query: any = tenantId ? { tenantId } : {};
+    const complaints = await dynamicDb.Complaint.find(query)
+      .sort({ receivedAt: -1, createdAt: -1 })
+      .lean();
+
+    const data = complaints.map((c: any) => ({
+      id: (c._id || c.id).toString(),
+      clientName: c.clientName,
+      source: c.source,
+      subject: c.subject,
+      status: c.status,
+      receivedAt: c.receivedAt,
+      isHidden: Boolean(c.isHidden)
+    }));
+
+    return res.status(200).json({ success: true, data });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error?.message || 'Failed to fetch vault complaints' });
+  }
+};
+
+export const toggleComplaintMask = async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id, isHidden } = req.body;
+    if (!id) return res.status(400).json({ success: false, message: 'Complaint ID is required' });
+
+    const updated = await dynamicDb.Complaint.findByIdAndUpdate(
+      id,
+      { $set: { isHidden: Boolean(isHidden) } },
+      { new: true }
+    ).lean();
+
+    if (!updated) return res.status(404).json({ success: false, message: 'Complaint not found' });
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        id: (updated._id || updated.id).toString(),
+        isHidden: Boolean(updated.isHidden)
+      }
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error?.message || 'Failed to update complaint visibility' });
+  }
+};

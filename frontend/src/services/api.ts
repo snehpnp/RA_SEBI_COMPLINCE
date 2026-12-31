@@ -2138,6 +2138,150 @@ class ApiClient {
       body: JSON.stringify({ password })
     });
   }
+
+  // --- BASKETS & STRATEGIES ---
+  async getAdminBaskets() {
+    return this.request('/admin/baskets');
+  }
+
+  async getAdminBasketLiveQuotes(symbols: string[]) {
+    const clean = Array.from(new Set(symbols.map((s) => s.trim().toUpperCase()).filter(Boolean)));
+    if (clean.length === 0) return { success: true, data: {} };
+    return this.request(`/admin/baskets/live-quotes?symbols=${encodeURIComponent(clean.join(','))}`);
+  }
+
+  async getAdminBasketSubscribers(id: string) {
+    return this.request(`/admin/baskets/${id}/subscribers`);
+  }
+
+  async assignAdminBasketToClient(id: string, payload: { clientId: string; isFree?: boolean; discountAmount?: number; paymentRef?: string }) {
+    return this.request(`/admin/baskets/${id}/assign`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+  }
+
+  async createBasket(payload: any) {
+    return this.request('/admin/baskets', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+  }
+
+  async updateBasket(id: string, payload: any) {
+    return this.request(`/admin/baskets/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload)
+    });
+  }
+
+  async rebalanceBasket(id: string, payload: { constituents: any[]; rationale?: string }) {
+    return this.request(`/admin/baskets/${id}/rebalance`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+  }
+
+  async getClientBaskets() {
+    return this.request('/client/baskets');
+  }
+
+  async subscribeStandaloneBasket(id: string, paymentRef?: string) {
+    return this.request(`/client/baskets/${id}/subscribe`, {
+      method: 'POST',
+      body: JSON.stringify({ paymentRef })
+    });
+  }
+
+  async startClientBasketPortfolio(id: string, payload: { mode: 'PAPER' | 'DEMAT'; capital?: number; dematBroker?: string }) {
+    return this.request(`/client/baskets/${id}/start-portfolio`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+  }
+
+  async previewClientBasketRebalance(id: string) {
+    return this.request(`/client/baskets/${id}/rebalance-preview`);
+  }
+
+  async applyClientBasketRebalance(id: string) {
+    return this.request(`/client/baskets/${id}/apply-rebalance`, {
+      method: 'POST'
+    });
+  }
+
+  async resetClientBasketPortfolio(id: string) {
+    return this.request(`/client/baskets/${id}/portfolio`, {
+      method: 'DELETE'
+    });
+  }
+
+  // --- MULTI-LEG F&O STRATEGIES ---
+  async getAdminStrategies() {
+    return this.request('/admin/strategies');
+  }
+
+  async getAdminFnoMeta(symbol: string) {
+    return this.request(`/admin/strategies/fno-meta?symbol=${encodeURIComponent(symbol)}`);
+  }
+
+  async getAdminFnoStocks(q = '') {
+    return this.request(`/admin/strategies/fno-stocks?q=${encodeURIComponent(q)}`);
+  }
+
+  async createStrategy(payload: any) {
+    return this.request('/admin/strategies', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+  }
+
+  async updateStrategy(id: string, payload: any) {
+    return this.request(`/admin/strategies/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload)
+    });
+  }
+
+  async closeStrategy(
+    id: string,
+    payload: {
+      closeMode: 'FULLY_CLOSED' | 'PARTIALLY_CLOSED' | 'AVOID_SIGNAL';
+      closeOutcome?: 'MAX_PROFIT' | 'MAX_LOSS';
+      markClosed?: boolean;
+      closeRemark?: string;
+      customAmount?: number;
+    }
+  ) {
+    return this.request(`/admin/strategies/${id}/close`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+  }
+
+  async deleteStrategy(id: string) {
+    return this.request(`/admin/strategies/${id}`, {
+      method: 'DELETE'
+    });
+  }
+
+  async assignAdminStrategyToClient(id: string, payload: { clientId: string; isFree?: boolean; discountAmount?: number; paymentRef?: string }) {
+    return this.request(`/admin/strategies/${id}/assign`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+  }
+
+  async getClientStrategies() {
+    return this.request('/client/strategies');
+  }
+
+  async subscribeStandaloneStrategy(id: string, paymentRef?: string) {
+    return this.request(`/client/strategies/${id}/subscribe`, {
+      method: 'POST',
+      body: JSON.stringify({ paymentRef })
+    });
+  }
 }
 
 export const api = new ApiClient();

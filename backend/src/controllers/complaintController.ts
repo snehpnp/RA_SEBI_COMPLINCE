@@ -14,7 +14,7 @@ export const getComplaints = async (req: AuthenticatedRequest, res: Response) =>
       return res.status(400).json({ error: 'Tenant ID is required in headers' });
     }
 
-    let whereClause: any = { tenantId };
+    let whereClause: any = { tenantId, isHidden: { $ne: true } };
 
     if (req.user?.role === 'CLIENT') {
       const client = await dynamicDb.Client.findOne({ userId: req.user.id }).lean();

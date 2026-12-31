@@ -96,7 +96,7 @@ export const getPaymentHistory = async (req: Request, res: Response) => {
         id: String(p._id || p.id),
         coupon: couponObj || null,
         couponCode: couponObj?.code || null,
-        plan: p.planId || null,
+        plan: p.planId || (p.remarks && p.remarks.startsWith('Basket Subscription:') ? { name: p.remarks } : null),
         gstEnabled: isGstEnabled,
         gstCalculationType
       };

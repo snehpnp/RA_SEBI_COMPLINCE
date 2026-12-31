@@ -108,5 +108,11 @@ export const PlatformBillingConfig = createDynamicModelProxy('PlatformBillingCon
 export const TenantSubscription = createDynamicModelProxy('TenantSubscription');
 export const PlatformInvoice = createDynamicModelProxy('PlatformInvoice');
 export const PlatformPlanRequest = createDynamicModelProxy('PlatformPlanRequest');
+export const Basket = createDynamicModelProxy('Basket');
+export const BasketRebalanceLog = createDynamicModelProxy('BasketRebalanceLog');
+export const BasketSubscription = createDynamicModelProxy('BasketSubscription');
+export const ClientBasketPortfolio = createDynamicModelProxy('ClientBasketPortfolio');
+export const Strategy = createDynamicModelProxy('Strategy');
+export const StrategySubscription = createDynamicModelProxy('StrategySubscription');
 
 export default dynamicDb;

@@ -9,6 +9,8 @@ import {
 } from 'lucide-react';
 import api from '../../services/api';
 import { toast } from 'react-hot-toast';
+import ClientBasketsTab from '../../components/client/ClientBasketsTab';
+import ClientStrategiesTab from '../../components/client/ClientStrategiesTab';
 
 // Components
 import Dashboard from '../../components/client/Dashboard';
@@ -58,6 +60,8 @@ function ClientPortalContent() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [pages, setPages] = useState<any[]>([]);
+  const [hasBaskets, setHasBaskets] = useState(false);
+  const [hasStrategies, setHasStrategies] = useState(false);
   const [policiesExpanded, setPoliciesExpanded] = useState(false);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
@@ -148,12 +152,16 @@ function ClientPortalContent() {
 
   const fetchData = async () => {
     try {
-      const [profileRes, subRes, pagesRes] = await Promise.all([
+      const [profileRes, subRes, pagesRes, basketsRes, strategiesRes] = await Promise.all([
         api.getClientProfile().catch(() => ({ success: false, data: null })),
         api.getClientSubscriptions().catch(() => ({ success: false, data: [] })),
-        api.request('/pages').catch(() => ({ success: false, data: [] }))
+        api.request('/pages').catch(() => ({ success: false, data: [] })),
+        api.getClientBaskets().catch(() => ({ success: false, data: [] })),
+        api.getClientStrategies().catch(() => ({ success: false, data: [] }))
       ]);
 
+      if (basketsRes?.success && Array.isArray(basketsRes.data) && basketsRes.data.length > 0) setHasBaskets(true);
+      if (strategiesRes?.success && Array.isArray(strategiesRes.data) && strategiesRes.data.length > 0) setHasStrategies(true);
       if (pagesRes?.success && pagesRes.data) {
         setPages(pagesRes.data);
       }
@@ -287,6 +295,8 @@ function ClientPortalContent() {
   const NAV_ITEMS = [
     { id: 'dashboard', label: 'Dashboard', icon: Layers },
     { id: 'signals', label: 'Market Signals', icon: Target },
+    ...(hasBaskets ? [{ id: 'baskets', label: 'Baskets', icon: Target }] : []),
+    ...(hasStrategies ? [{ id: 'strategies', label: 'F&O Strategies', icon: BarChart }] : []),
     { id: 'research', label: 'Research Reports', icon: FileText },
     { id: 'subscriptions', label: 'Subscriptions', icon: CreditCard },
     { id: 'payments', label: 'Payment History', icon: Receipt },
@@ -327,6 +337,8 @@ function ClientPortalContent() {
           refreshTrigger={dataRefreshCounter}
         />
       );
+      case 'baskets': return <ClientBasketsTab />;
+      case 'strategies': return <ClientStrategiesTab />;
       case 'signals': return (
         <MarketSignals
           onUnlockTrade={(signal) => {

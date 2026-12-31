@@ -2,6 +2,8 @@
 
 import L2PaymentReviewModal from '../../components/admin/L2PaymentReviewModal';
 import L1L2AuditModal from '../../components/admin/L1L2AuditModal';
+import AdminBasketsTab from '../../components/admin/AdminBasketsTab';
+import AdminStrategiesTab from '../../components/admin/AdminStrategiesTab';
 import SecretComplianceVaultModal from '../../components/admin/SecretComplianceVaultModal';
 
 import AdminProfilePage from './profile/page';
@@ -163,6 +165,27 @@ const NAV_CONFIG: NavModule[] = [
       { code: 'EDIT_PLANS', label: 'Edit Plans', desc: 'Allows modifying details of existing plans' },
       { code: 'DELETE_PLANS', label: 'Delete Plans', desc: 'Allows deleting or toggling status of plans' },
     ],
+  },
+  {
+    tab: 'baskets',
+    label: 'Baskets',
+    icon: 'Database',
+    accessKey: 'ACCESS_BASKETS',
+    moduleLabel: 'Baskets Module',
+    moduleDesc: 'Create, rebalance, and manage model stock baskets',
+    subPermissions: [
+      { code: 'VIEW_BASKETS', label: 'View Baskets', desc: 'Allows viewing model baskets and subscribers' },
+      { code: 'MANAGE_BASKETS', label: 'Create / Edit / Rebalance Baskets', desc: 'Allows creating, editing, and rebalancing baskets' },
+      { code: 'ASSIGN_BASKETS', label: 'Assign Baskets to Clients', desc: 'Allows assigning standalone paid baskets to clients' },
+    ],
+  },
+  {
+    tab: 'strategies',
+    label: 'Strategies',
+    icon: 'TrendingUp',
+    accessKey: 'ACCESS_RESEARCH',
+    moduleLabel: 'F&O Strategies',
+    moduleDesc: 'Researcher creates/closes multi-leg Option & Future strategies; Admin views',
   },
   {
     tab: 'coupons',
@@ -332,7 +355,7 @@ const NAV_CONFIG: NavModule[] = [
 
 // Map icon string -> Lucide component (keeps NAV_CONFIG serialisable)
 const ICON_MAP: Record<string, React.ElementType> = {
-  Layers, Users, ClipboardList, TrendingUp, AlertTriangle, FileText, Settings, ShieldCheck, Activity, LifeBuoy, CheckSquare, FolderArchive, Folder, Video, Send, Smartphone, Monitor, ShieldAlert, Tag
+  Layers, Users, ClipboardList, TrendingUp, AlertTriangle, FileText, Settings, ShieldCheck, Activity, LifeBuoy, CheckSquare, FolderArchive, Folder, Video, Send, Smartphone, Monitor, ShieldAlert, Tag, Database
 };
 
 // =============================================================================
@@ -845,6 +868,14 @@ function AdminDashboardContent() {
              user?.permissions?.includes('ACCESS_VAULTS_VIEW') || 
              user?.permissions?.includes('ACCESS_VAULTS_FULL') || false;
     }
+    if (permCode === 'ACCESS_BASKETS') {
+      return user?.permissions?.includes('ACCESS_BASKETS') ||
+             user?.permissions?.includes('VIEW_BASKETS') ||
+             user?.permissions?.includes('MANAGE_BASKETS') ||
+             user?.permissions?.includes('ASSIGN_BASKETS') ||
+             user?.permissions?.includes('ACCESS_PLANS') ||
+             false;
+    }
     if (permCode === 'ACCESS_CHECKLIST') {
       return user?.permissions?.includes('ACCESS_CHECKLIST') || user?.permissions?.includes('ACCESS_COMPLIANCE') || false;
     }
@@ -1106,6 +1137,7 @@ function AdminDashboardContent() {
   const [viewingAuditDetail, setViewingAuditDetail] = useState<any | null>(null);
   const [allPayments, setAllPayments] = useState<any[]>([]);
   const [paymentDateMode, setPaymentDateMode] = useState<'PAYMENT_DATE' | 'CREATED_DATE'>('PAYMENT_DATE');
+  const [paymentTypeFilter, setPaymentTypeFilter] = useState<'ALL' | 'SERVICE' | 'BASKET'>('ALL');
   const pendingQrCount = useMemo(() => {
     return allPayments.filter((p: any) =>
       (p.paymentMode === 'UPI_QR' || p.screenshotUrl || p.paymentMode === 'MANUAL_UPI' || p.receiptUrl) &&
@@ -5113,7 +5145,15 @@ function AdminDashboardContent() {
   ], [paymentColumns]);
 
   const sortedAllPayments = useMemo(() => {
-    return [...allPayments].sort((a, b) => {
+    const filtered = allPayments.filter((p: any) => {
+      if (paymentTypeFilter === 'ALL') return true;
+      const isBasket = Boolean(
+        (p.remarks && String(p.remarks).startsWith('Basket Subscription:')) ||
+        (p.plan?.name && String(p.plan.name).startsWith('Basket Subscription:'))
+      );
+      return paymentTypeFilter === 'BASKET' ? isBasket : !isBasket;
+    });
+    return [...filtered].sort((a, b) => {
       if (paymentDateMode === 'CREATED_DATE') {
         const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
         const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
@@ -5124,7 +5164,7 @@ function AdminDashboardContent() {
         return timeB - timeA;
       }
     });
-  }, [allPayments, paymentDateMode]);
+  }, [allPayments, paymentDateMode, paymentTypeFilter]);
 
   const qrVerificationColumns = useMemo(() => [
     {
@@ -6248,7 +6288,7 @@ function AdminDashboardContent() {
               const Icon = ICON_MAP[mod.icon] || Layers;
 
               if (mod.tab === 'delivery-reports') {
-                const isDeliveryActive = activeTab === 'delivery-reports' || activeTab.startsWith('deliveryReports_');
+                const isDeliveryActive = activeTab === 'delivery-reports' || activeTab?.startsWith('deliveryReports_');
                 return (
                   <div key={mod.tab} className="pt-1">
                     <button
@@ -8903,7 +8943,17 @@ function AdminDashboardContent() {
                                   {paymentDateMode === 'PAYMENT_DATE' ? 'Payment Date View' : 'Record Creation Date & Time View'}
                                 </span>
                               </div>
-                              <div className="flex items-center bg-slate-200/80 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <select
+                                  value={paymentTypeFilter}
+                                  onChange={(e) => setPaymentTypeFilter(e.target.value as any)}
+                                  className="px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border border-slate-300 dark:border-white/10 text-slate-800 dark:text-slate-200 focus:outline-none"
+                                >
+                                  <option value="ALL">All (Service + Basket)</option>
+                                  <option value="SERVICE">Service Plans Only</option>
+                                  <option value="BASKET">Baskets Only</option>
+                                </select>
+                                <div className="flex items-center bg-slate-200/80 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold">
                                 <button
                                   type="button"
                                   onClick={() => setPaymentDateMode('PAYMENT_DATE')}
@@ -8926,6 +8976,7 @@ function AdminDashboardContent() {
                                 >
                                   Created Date
                                 </button>
+                                </div>
                               </div>
                             </div>
 
@@ -15076,7 +15127,7 @@ function AdminDashboardContent() {
                   {/* ====================================================
                     MULTI-CHANNEL DELIVERY REPORTS TAB
                     ==================================================== */}
-                  {(activeTab === 'delivery-reports' || activeTab.startsWith('deliveryReports_')) && (
+                  {(activeTab === 'delivery-reports' || activeTab?.startsWith('deliveryReports_')) && (
                     <div className="mx-6 space-y-6 animate-fade-in">
                       <TradeDeliveryReports
                         key={activeTab}
@@ -15302,6 +15353,14 @@ function AdminDashboardContent() {
                   )}
 
                   {/* SETTINGS TAB */}
+                  {activeTab === 'baskets' && (
+                    <AdminBasketsTab
+                      plans={plans}
+                      canManage={user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN' || hasPermission('MANAGE_BASKETS')}
+                      canAssign={user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN' || hasPermission('ASSIGN_BASKETS')}
+                    />
+                  )}
+                  {activeTab === 'strategies' && <AdminStrategiesTab plans={plans} userRole={user?.role} />}
                   {activeTab === 'coupons' && <CouponsManager />}
 
                   {activeTab === 'settings' && (
@@ -17183,7 +17242,7 @@ function AdminDashboardContent() {
                     </div>
                   )}
 
-                  {activeTab.startsWith('customPages') && <PagesManagement readOnly={isStaff} pageSlug={activeTab.split('_')[1]} onPagesUpdate={(pages: any[]) => setAdminPagesList(pages)} />}
+                  {activeTab?.startsWith('customPages') && <PagesManagement readOnly={isStaff} pageSlug={activeTab.split('_')[1]} onPagesUpdate={(pages: any[]) => setAdminPagesList(pages)} />}
                   {activeTab === 'complaintReport' && <ComplaintReportAdmin />}
 
                   {activeTab === 'signature_settings' && (
@@ -17836,7 +17895,7 @@ function AdminDashboardContent() {
                         <div>
                           <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1.5 uppercase tracking-wider">Segments</label>
                           <div className="grid grid-cols-2 gap-2">
-                            {['CASH', 'FUTURE', 'OPTION', 'COMMODITY'].map(seg => (
+                            {['CASH', 'FUTURE', 'OPTION', 'COMMODITY', 'STRATEGY'].map(seg => (
                               <label key={seg} className="flex items-center space-x-2 text-sm bg-slate-100 dark:bg-slate-950 p-3 rounded-xl border border-slate-300 dark:border-white/5">
                                 <input type="checkbox" checked={catSegments.includes(seg)} onChange={e => {
                                   if (e.target.checked) setCatSegments([...catSegments, seg]);

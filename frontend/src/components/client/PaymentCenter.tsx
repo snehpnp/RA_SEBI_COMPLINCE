@@ -46,6 +46,22 @@ export default function PaymentCenter({ profile }: { profile?: any }) {
   const [transactions, setTransactions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [typeFilter, setTypeFilter] = useState<'ALL' | 'SERVICE' | 'BASKET'>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const filteredTransactions = transactions.filter((txn: any) => {
+    const isBasket = Boolean(
+      (txn.remarks && String(txn.remarks).startsWith('Basket Subscription:')) ||
+      (txn.plan?.name && String(txn.plan.name).startsWith('Basket Subscription:'))
+    );
+    if (typeFilter === 'BASKET' && !isBasket) return false;
+    if (typeFilter === 'SERVICE' && isBasket) return false;
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      return String(txn.transactionRef || txn.receiptNo || txn.id || '').toLowerCase().includes(q);
+    }
+    return true;
+  });
   const [gstEnabled, setGstEnabled] = useState<boolean>(profile?.user?.tenant?.gstEnabled !== false);
 
   const handleDownloadInvoice = async (paymentId: string, transactionRef: string) => {
@@ -105,7 +121,7 @@ export default function PaymentCenter({ profile }: { profile?: any }) {
     {
       name: 'Plan',
       cell: (txn: any) => {
-        const planName = typeof txn.plan === 'object' ? txn.plan?.name : (txn.planName || 'VIP');
+        const planName = (txn.plan && typeof txn.plan === 'object' ? txn.plan?.name : null) || txn.planName || txn.remarks || 'Plan';
         const couponCode = txn.coupon?.code || txn.couponId?.code || txn.couponCode;
         return (
           <div>
@@ -300,10 +316,21 @@ export default function PaymentCenter({ profile }: { profile?: any }) {
           <input 
             type="text" 
             placeholder="Search by Transaction ID..." 
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full bg-premium-bg border border-premium-border rounded-xl pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:border-premium-primary focus:ring-1 focus:ring-premium-primary transition-all"
           />
         </div>
         <div className="flex gap-3 w-full md:w-auto">
+          <select
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value as any)}
+            className="bg-premium-bg border border-premium-border rounded-xl px-4 py-2.5 text-sm focus:outline-none w-full md:w-auto"
+          >
+            <option value="ALL">All (Service + Basket)</option>
+            <option value="SERVICE">Service Plans Only</option>
+            <option value="BASKET">Baskets Only</option>
+          </select>
           <select className="bg-premium-bg border border-premium-border rounded-xl px-4 py-2.5 text-sm focus:outline-none w-full md:w-auto appearance-none">
             <option>All Time</option>
             <option>Last 30 Days</option>
@@ -317,7 +344,7 @@ export default function PaymentCenter({ profile }: { profile?: any }) {
         <div className="hidden md:block">
           <DataTable
             columns={columns}
-            data={transactions}
+            data={filteredTransactions}
             pagination
             paginationPerPage={10}
             highlightOnHover
@@ -346,12 +373,12 @@ export default function PaymentCenter({ profile }: { profile?: any }) {
               <Loader2 className="w-8 h-8 text-premium-primary animate-spin mx-auto mb-4" />
               <p className="text-sm text-premium-text/60">Loading payment history...</p>
             </div>
-          ) : transactions.length === 0 ? (
+          ) : filteredTransactions.length === 0 ? (
             <div className="p-12 text-center text-premium-text/40">
               No transactions found.
             </div>
           ) : (
-            transactions.map((txn, index) => (
+            filteredTransactions.map((txn, index) => (
               <div key={txn.id || txn._id || index} className="p-4 flex flex-col gap-3 hover:bg-premium-bg/50 transition-colors">
                 <div className="flex justify-between items-start">
                   <div className="flex items-center gap-3">

@@ -103,12 +103,12 @@ export default function ComplaintsCenter({ profile }: { profile: any }) {
                     </span>
                     <span className="text-xs text-premium-text/40 font-mono">ID: {comp.id.slice(0, 8)}</span>
                   </div>
-                  <h3 className="text-lg font-bold text-white mb-2">{comp.subject}</h3>
+                  <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">{comp.subject}</h3>
                   <p className="text-sm text-premium-text/70 whitespace-pre-wrap">{comp.description}</p>
                   {comp.status === 'CLOSED' && comp.resolutionNote && (
                      <div className="mt-4 p-4 rounded-xl bg-premium-success/10 border border-premium-success/20">
                        <p className="text-xs font-bold text-premium-success uppercase mb-1">Resolution Note</p>
-                       <p className="text-sm text-white">{comp.resolutionNote}</p>
+                       <p className="text-sm text-slate-900 dark:text-white whitespace-pre-wrap">{comp.resolutionNote}</p>
                      </div>
                   )}
                 </div>

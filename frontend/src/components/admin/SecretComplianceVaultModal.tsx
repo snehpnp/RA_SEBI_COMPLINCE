@@ -20,9 +20,12 @@ export default function SecretComplianceVaultModal({ isOpen, onClose, onRefreshM
   const [countdown, setCountdown] = useState(300);
   const [vaultToken, setVaultToken] = useState<string | null>(null);
 
-  // Penalties State
+  // Penalties & Complaints State
+  const [vaultTab, setVaultTab] = useState<'PENALTIES' | 'COMPLAINTS'>('PENALTIES');
   const [penalties, setPenalties] = useState<any[]>([]);
   const [loadingPenalties, setLoadingPenalties] = useState(false);
+  const [complaints, setComplaints] = useState<any[]>([]);
+  const [loadingComplaints, setLoadingComplaints] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
 
   // Auto-send OTP when modal opens
@@ -74,6 +77,7 @@ export default function SecretComplianceVaultModal({ isOpen, onClose, onRefreshM
         setVaultToken(res.data.vaultToken);
         setStep('VAULT_ACTIVE');
         fetchVaultPenalties(res.data.vaultToken);
+        fetchVaultComplaints(res.data.vaultToken);
       }
     } catch (err: any) {
       setErrorMessage(err.response?.data?.message || 'Invalid or expired OTP. Please try again.');
@@ -95,6 +99,43 @@ export default function SecretComplianceVaultModal({ isOpen, onClose, onRefreshM
       setErrorMessage('Failed to load penalties: ' + (err.response?.data?.message || err.message));
     } finally {
       setLoadingPenalties(false);
+    }
+  };
+
+  const fetchVaultComplaints = async (token: string) => {
+    setLoadingComplaints(true);
+    try {
+      const res = await api.get('/admin/secret-vault/complaints', {
+        headers: { 'x-vault-token': token }
+      });
+      if (res.data?.success) {
+        setComplaints(res.data.data || []);
+      }
+    } catch {} finally {
+      setLoadingComplaints(false);
+    }
+  };
+
+  const handleToggleComplaintMask = async (id: string, currentHidden: boolean) => {
+    if (!vaultToken) return;
+    setTogglingId(id);
+    try {
+      const nextHidden = !currentHidden;
+      const res = await api.post(
+        '/admin/secret-vault/toggle-complaint-mask',
+        { id, isHidden: nextHidden },
+        { headers: { 'x-vault-token': vaultToken } }
+      );
+      if (res.data?.success) {
+        setComplaints((prev) =>
+          prev.map((c) => (c.id === id ? { ...c, isHidden: nextHidden } : c))
+        );
+        if (onRefreshMetrics) onRefreshMetrics();
+      }
+    } catch (err: any) {
+      alert('Error updating complaint visibility: ' + (err.response?.data?.message || err.message));
+    } finally {
+      setTogglingId(null);
     }
   };
 
@@ -233,7 +274,53 @@ export default function SecretComplianceVaultModal({ isOpen, onClose, onRefreshM
                 </button>
               </div>
 
-              {loadingPenalties ? (
+              <div className="flex items-center gap-2 border-b border-white/10 pb-3">
+                <button
+                  type="button"
+                  onClick={() => setVaultTab('PENALTIES')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${vaultTab === 'PENALTIES' ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`}
+                >
+                  Penalties ({penalties.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVaultTab('COMPLAINTS')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${vaultTab === 'COMPLAINTS' ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`}
+                >
+                  Complaints ({complaints.length})
+                </button>
+              </div>
+
+              {vaultTab === 'COMPLAINTS' ? (
+                loadingComplaints ? (
+                  <div className="py-10 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-amber-400" /></div>
+                ) : complaints.length === 0 ? (
+                  <div className="py-10 text-center text-slate-400 text-xs">No complaints found.</div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {complaints.map((c) => (
+                      <div key={c.id} className={`p-3.5 rounded-xl border flex items-center justify-between gap-4 ${c.isHidden ? 'bg-slate-950/60 border-white/5 opacity-60' : 'bg-slate-800/40 border-white/10'}`}>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-bold text-white truncate">{c.clientName}</span>
+                            <span className="text-[10px] px-2 py-0.5 rounded bg-slate-700 text-slate-300 font-semibold">{c.source}</span>
+                            <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-bold">{c.status}</span>
+                          </div>
+                          <p className="text-xs text-slate-300 mt-1 truncate">{c.subject}</p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={togglingId === c.id}
+                          onClick={() => handleToggleComplaintMask(c.id, c.isHidden)}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 shrink-0 transition ${c.isHidden ? 'bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30' : 'bg-rose-500/20 text-rose-400 hover:bg-rose-500/30'}`}
+                        >
+                          {c.isHidden ? <><Eye className="w-3.5 h-3.5" /> Enable</> : <><EyeOff className="w-3.5 h-3.5" /> Disable</>}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )
+              ) : loadingPenalties ? (
                 <div className="py-16 text-center text-slate-400 flex flex-col items-center gap-3">
                   <Loader2 className="w-8 h-8 animate-spin text-amber-400" />
                   <span className="text-sm font-semibold">Decrypting compliance penalty records...</span>

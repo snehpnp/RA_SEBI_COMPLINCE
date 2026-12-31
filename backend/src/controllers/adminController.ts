@@ -58,15 +58,20 @@ export const getDashboardStats = async (req: AuthenticatedRequest, res: Response
     const researchFilter: any = { tenantId };
     if (!isFullAdmin && userId) researchFilter.createdById = userId;
 
+    const signalFilter: any = { tenantId };
+    if (!isFullAdmin && userId) signalFilter.createdById = userId;
+
     const planFilter: any = { tenantId, deletedAt: null };
     if (!isFullAdmin && userId) planFilter.createdById = userId;
 
-    const [staffCount, clientCount, researchCount, planCount] = await Promise.all([
+    const [staffCount, clientCount, reportCount, signalCount, planCount] = await Promise.all([
       dynamicDb.User.countDocuments({ tenantId, roleId: { $nin: excludeRoleIds }, deletedAt: null }),
       dynamicDb.Client.countDocuments(clientFilter),
       dynamicDb.ResearchReport.countDocuments(researchFilter),
+      dynamicDb.Signal.countDocuments(signalFilter),
       dynamicDb.Plan.countDocuments(planFilter)
     ]);
+    const researchCount = reportCount + signalCount;
 
     const tenantDoc: any = await dynamicDb.Tenant.findById(tenantId).lean() || await dynamicDb.Tenant.findOne({ deletedAt: null }).lean();
 
@@ -3639,7 +3644,7 @@ export const getAdminPayments = async (req: AuthenticatedRequest, res: Response)
           submittedBy: p.verifiedByStaffId || null,
           submittedByName: resolvedStaffName,
           planId: p.planId,
-          planName: p.planId ? planMap.get(String(p.planId))?.name : 'Assigned Plan',
+          planName: p.planId ? planMap.get(String(p.planId))?.name : (p.remarks?.startsWith('Basket Subscription:') ? p.remarks : 'Assigned Plan'),
           amount: p.amount,
           validityDays: p.planValidityDays || 30,
           discount: p.discountApplied || 0,
@@ -3677,7 +3682,7 @@ export const getAdminPayments = async (req: AuthenticatedRequest, res: Response)
         coupon: couponObj || null,
         couponCode: couponObj?.code || p.couponCode || null,
         client: clientObj,
-        plan: p.planId ? planMap.get(String(p.planId)) : null,
+        plan: p.planId ? planMap.get(String(p.planId)) : (p.remarks?.startsWith('Basket Subscription:') ? { name: p.remarks } : null),
         assignedByStaffName: resolvedStaffName,
         l1Details: effectiveL1Details,
         l2Details: effectiveL2Details

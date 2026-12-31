@@ -256,6 +256,13 @@ export const generateInvoicePdf = async (
       if (!segments && payment.segments) segments = payment.segments;
       if (!segments && payment.researchSegments) segments = payment.researchSegments;
 
+      const isBasketPayment = Boolean(payment.remarks && String(payment.remarks).startsWith('Basket Subscription:'));
+      if (isBasketPayment) {
+        const rawRemark = String(payment.remarks).replace(/^Basket Subscription:\s*/i, '').replace(/\s*\(\d+\s*days\)\s*$/i, '').trim();
+        categoryName = rawRemark ? `BASKET: ${rawRemark}` : 'BASKET & STRATEGY';
+        segments = 'Model Portfolio & Strategy';
+      }
+
       // Graceful fallback: If categoryName not yet found, extract from planName or use generic
       if (!categoryName) {
         if (payment.planName || planObj?.name) {
@@ -482,7 +489,8 @@ export const generateInvoicePdf = async (
         } catch { }
       }
 
-      const couponCodeText = couponObj?.code || payment.coupon?.code || payment.couponCode || '';
+      const rawCouponCodeText = couponObj?.code || payment.coupon?.code || payment.couponCode || '';
+      const couponCodeText = rawCouponCodeText === 'ADMIN_DISCOUNT' ? 'DISCOUNT' : rawCouponCodeText;
 
       if (!planObj && payment.planId) {
         try {
@@ -795,8 +803,9 @@ export const generateInvoicePdf = async (
       const segmentsDisplay = segments.length > 55 ? segments.substring(0, 52) + '...' : segments;
 
       // Measure heights of each text element in description column
+      const segPrefix = isBasketPayment ? 'Type' : 'Segments';
       const catNameH = doc.font(boldFont).fontSize(8).heightOfString(categoryName.toUpperCase(), { width: descColW });
-      const segH = doc.font(boldFont).fontSize(7).heightOfString(`Segments: ${segmentsDisplay}`, { width: descColW });
+      const segH = doc.font(boldFont).fontSize(7).heightOfString(`${segPrefix}: ${segmentsDisplay}`, { width: descColW });
       const subLabelH = 10; // "Research Analyst..." or Coupon label
       const descPadding = 8; // top+bottom padding
 
@@ -819,13 +828,13 @@ export const generateInvoicePdf = async (
       let descCurY = bodyY + 7;
       doc.font(boldFont).fontSize(8).fillColor('#0F172A').text(categoryName.toUpperCase(), descX, descCurY, { width: descColW, lineGap: 1 });
       descCurY += catNameH + 2;
-      doc.font(boldFont).fontSize(7).fillColor('#2563EB').text(`Segments: ${segmentsDisplay}`, descX, descCurY, { width: descColW, lineGap: 1 });
+      doc.font(boldFont).fontSize(7).fillColor('#2563EB').text(`${segPrefix}: ${segmentsDisplay}`, descX, descCurY, { width: descColW, lineGap: 1 });
       descCurY += segH + 2;
       if (couponCodeText) {
         doc.roundedRect(descX, descCurY, Math.min(125, descColW - 4), 12, 2).fillColor('#ECFDF5').strokeColor('#A7F3D0').lineWidth(0.5).fillAndStroke('#ECFDF5', '#A7F3D0');
         doc.font(boldFont).fontSize(6.5).fillColor('#047857').text(`Coupon: ${couponCodeText}`, descX + 4, descCurY + 2, { width: descColW - 8 });
       } else {
-        doc.font(regularFont).fontSize(6.5).fillColor('#64748B').text('Research Analyst Service Subscription', descX, descCurY, { width: descColW });
+        doc.font(regularFont).fontSize(6.5).fillColor('#64748B').text(isBasketPayment ? 'Basket Strategy Subscription' : 'Research Analyst Service Subscription', descX, descCurY, { width: descColW });
       }
 
       // SAC Code — vertically centred
@@ -853,19 +862,21 @@ export const generateInvoicePdf = async (
       const rightX = 352;
       const rightW = 209;
 
+      const itemAmountLabel = isBasketPayment ? 'Basket Amount' : 'Plan Amount';
+      const grossItemLabel = isBasketPayment ? 'Gross Basket Value' : 'Gross Plan Value';
       const taxRows: [string, string, string, boolean][] = [];
       if (!isGstEnabled) {
         if (baseDiscount > 0) {
-          taxRows.push(['Gross Plan Value', formatInr(grossBase), '#0F172A', false]);
+          taxRows.push([grossItemLabel, formatInr(grossBase), '#0F172A', false]);
           taxRows.push([`Less: Discount (${couponCodeText || 'Coupon'})`, '- ' + formatInr(baseDiscount), '#047857', true]);
           taxRows.push(['Net Payable Amount', formatInr(taxableValue), '#0F172A', true]);
         } else {
-          taxRows.push(['Plan Amount', formatInr(taxableValue), '#0F172A', true]);
+          taxRows.push([itemAmountLabel, formatInr(taxableValue), '#0F172A', true]);
         }
         taxRows.push(['GST (Non-GST / Exempt)', '₹ 0.00', '#64748B', false]);
       } else {
         if (baseDiscount > 0) {
-          taxRows.push(['Gross Plan Value', formatInr(grossBase), '#0F172A', false]);
+          taxRows.push([grossItemLabel, formatInr(grossBase), '#0F172A', false]);
           taxRows.push([`Less: Discount (${couponCodeText || 'Coupon'})`, '- ' + formatInr(baseDiscount), '#047857', true]);
           taxRows.push(['Net Taxable Value', formatInr(taxableValue), '#0F172A', true]);
         } else {

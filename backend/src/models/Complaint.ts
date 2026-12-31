@@ -15,6 +15,7 @@ export interface IComplaint extends Document {
   subject: string;
   description: string;
   status: string;
+  isHidden?: boolean;
   receivedAt: Date;
   deadlineAt: Date;
   resolvedAt?: Date | null;
@@ -38,6 +39,7 @@ export const ComplaintSchema = new Schema<IComplaint>(
     scoresRefId: { type: String, default: null },
     subject: { type: String, required: true },
     description: { type: String, required: true },
+    isHidden: { type: Boolean, default: false },
     status: { type: String, default: 'OPEN' },
     receivedAt: { type: Date, default: Date.now },
     deadlineAt: { type: Date, required: true },
