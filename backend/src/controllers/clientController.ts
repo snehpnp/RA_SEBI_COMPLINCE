@@ -1703,8 +1703,38 @@ export const getResolvedTenant = async (tenantId?: string | null, userId?: strin
     tenantObj = await centralModels.AllCompany.findOne({ deletedAt: null }).lean();
   }
 
-  // If Razorpay credentials missing on matched tenantObj, look up central tenant/AllCompany
+  // If active gateway credentials are missing on matched tenantObj, look up the matching central tenant/AllCompany
   if (tenantObj) {
+    const matchOr: any[] = [];
+    if (tid && mongoose.Types.ObjectId.isValid(tid)) matchOr.push({ _id: tid });
+    if (tid) matchOr.push({ id: tid }, { tenantId: tid });
+    if (tenantObj._id && mongoose.Types.ObjectId.isValid(String(tenantObj._id))) matchOr.push({ _id: tenantObj._id });
+    if (tenantObj.id) matchOr.push({ id: tenantObj.id });
+    if (tenantObj.tenantId) matchOr.push({ tenantId: tenantObj.tenantId });
+
+    const missingCashfree = !tenantObj.cashfreeAppId || !tenantObj.cashfreeSecretKey;
+    const missingRazorpay = !tenantObj.razorpayKeyId || !tenantObj.razorpayKeySecret;
+    const missingCcavenue = !tenantObj.ccavenueMerchantId || !tenantObj.ccavenueAccessCode || !tenantObj.ccavenueWorkingKey;
+    const missingStripe = !tenantObj.stripePublishableKey || !tenantObj.stripeSecretKey;
+
+    if ((missingCashfree || missingRazorpay || missingCcavenue || missingStripe) && matchOr.length > 0) {
+      const altTenant: any =
+        await centralModels.Tenant.findOne({ $or: matchOr }).lean() ||
+        await centralModels.AllCompany.findOne({ $or: matchOr }).lean();
+      if (altTenant) {
+        if (!tenantObj.razorpayKeyId && altTenant.razorpayKeyId) tenantObj.razorpayKeyId = altTenant.razorpayKeyId;
+        if (!tenantObj.razorpayKeySecret && altTenant.razorpayKeySecret) tenantObj.razorpayKeySecret = altTenant.razorpayKeySecret;
+        if (!tenantObj.cashfreeAppId && altTenant.cashfreeAppId) tenantObj.cashfreeAppId = altTenant.cashfreeAppId;
+        if (!tenantObj.cashfreeSecretKey && altTenant.cashfreeSecretKey) tenantObj.cashfreeSecretKey = altTenant.cashfreeSecretKey;
+        if (!tenantObj.ccavenueMerchantId && altTenant.ccavenueMerchantId) tenantObj.ccavenueMerchantId = altTenant.ccavenueMerchantId;
+        if (!tenantObj.ccavenueAccessCode && altTenant.ccavenueAccessCode) tenantObj.ccavenueAccessCode = altTenant.ccavenueAccessCode;
+        if (!tenantObj.ccavenueWorkingKey && altTenant.ccavenueWorkingKey) tenantObj.ccavenueWorkingKey = altTenant.ccavenueWorkingKey;
+        if (!tenantObj.stripePublishableKey && altTenant.stripePublishableKey) tenantObj.stripePublishableKey = altTenant.stripePublishableKey;
+        if (!tenantObj.stripeSecretKey && altTenant.stripeSecretKey) tenantObj.stripeSecretKey = altTenant.stripeSecretKey;
+      }
+    }
+
+    // Legacy single-tenant Razorpay fallback (preserve existing behavior)
     if (!tenantObj.razorpayKeyId || !tenantObj.razorpayKeySecret) {
       const altTenant: any = await centralModels.Tenant.findOne({
         razorpayKeyId: { $ne: null }
@@ -1714,6 +1744,24 @@ export const getResolvedTenant = async (tenantId?: string | null, userId?: strin
       if (altTenant) {
         if (!tenantObj.razorpayKeyId && altTenant.razorpayKeyId) tenantObj.razorpayKeyId = altTenant.razorpayKeyId;
         if (!tenantObj.razorpayKeySecret && altTenant.razorpayKeySecret) tenantObj.razorpayKeySecret = altTenant.razorpayKeySecret;
+      }
+    }
+
+    // Also mirror Cashfree & payment/QR toggle settings if tenant has CASHFREE selected and credentials live on another record in this tenant DB
+    if (!tenantObj.cashfreeAppId || !tenantObj.cashfreeSecretKey) {
+      const cfAlt: any =
+        await dynamicDb.Tenant.findOne({ deletedAt: null, cashfreeAppId: { $ne: null }, cashfreeSecretKey: { $ne: null } }).lean() ||
+        await centralModels.Tenant.findOne({ deletedAt: null, cashfreeAppId: { $ne: null }, cashfreeSecretKey: { $ne: null } }).lean() ||
+        await centralModels.AllCompany.findOne({ deletedAt: null, cashfreeAppId: { $ne: null }, cashfreeSecretKey: { $ne: null } }).lean();
+      if (cfAlt && (tenantObj.activePaymentGateway || '').toUpperCase() === 'CASHFREE') {
+        if (!tenantObj.cashfreeAppId && cfAlt.cashfreeAppId) tenantObj.cashfreeAppId = cfAlt.cashfreeAppId;
+        if (!tenantObj.cashfreeSecretKey && cfAlt.cashfreeSecretKey) tenantObj.cashfreeSecretKey = cfAlt.cashfreeSecretKey;
+        if (cfAlt.paymentGatewayEnabled !== undefined) tenantObj.paymentGatewayEnabled = cfAlt.paymentGatewayEnabled;
+        if (cfAlt.upiQrEnabled !== undefined) tenantObj.upiQrEnabled = cfAlt.upiQrEnabled;
+        if (cfAlt.upiId !== undefined) tenantObj.upiId = cfAlt.upiId;
+        if (cfAlt.upiPayeeName !== undefined) tenantObj.upiPayeeName = cfAlt.upiPayeeName;
+        if (cfAlt.upiQrImageUrl !== undefined) tenantObj.upiQrImageUrl = cfAlt.upiQrImageUrl;
+        if (cfAlt.upiInstructions !== undefined) tenantObj.upiInstructions = cfAlt.upiInstructions;
       }
     }
   }

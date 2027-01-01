@@ -118,7 +118,11 @@ const syncTenantUpdate = async (req, res) => {
                 'sebiRegistration', 'bseEnrollment', 'email', 'mobile', 'address',
                 'state', 'pan', 'gst', 'certificateUrl', 'certificateValidity',
                 'nismCertificateUrl', 'nismValidity', 'depositAmount', 'status',
-                'logoUrl', 'faviconUrl', 'activePaymentGateway'
+                'logoUrl', 'faviconUrl', 'activePaymentGateway', 'paymentGatewayEnabled',
+                'razorpayKeyId', 'razorpayKeySecret', 'cashfreeAppId', 'cashfreeSecretKey',
+                'ccavenueMerchantId', 'ccavenueAccessCode', 'ccavenueWorkingKey',
+                'stripePublishableKey', 'stripeSecretKey',
+                'upiQrEnabled', 'upiId', 'upiPayeeName', 'upiQrImageUrl', 'upiInstructions'
             ];
             allowedFields.forEach(f => {
                 if (tenant[f] !== undefined)
